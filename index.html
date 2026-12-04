@@ -1,0 +1,2646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LifePulse — Smart Emergency Blood Donor &amp; Blood Bank Management System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            crimson: {
+              50: '#FEF2F2',
+              100: '#FEE2E2',
+              200: '#FECACA',
+              500: '#EF4444',
+              600: '#DC2626',
+              700: '#B91C1C',
+              800: '#991B1B',
+              900: '#7F1D1D'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Firebase Compat SDKs for real-time Auth + Firestore persistence -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="config.js"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    @keyframes tickerScroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    .ticker-track {
+      display: flex;
+      width: max-content;
+      animation: tickerScroll 36s linear infinite;
+    }
+    .ticker-track:hover {
+      animation-play-state: paused;
+    }
+    .pulse-dot {
+      box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.7);
+      animation: pulseRing 1.8s infinite;
+    }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.65); }
+      70% { box-shadow: 0 0 0 10px rgba(220, 38, 38, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+    }
+    .nav-active {
+      background-color: #FEF2F2;
+      color: #DC2626;
+      font-weight: 600;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @media print {
+      body * { visibility: hidden; }
+      #print-area, #print-area * { visibility: visible; }
+      #print-area { position: absolute; left: 0; top: 0; width: 100%; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Top Persistent Header -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <button id="btn-toggle-sidebar" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100" aria-label="Toggle Menu">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+        <a href="#/home" data-route="home" class="flex items-center gap-2.5 group">
+          <div class="w-9 h-9 rounded-xl bg-crimson-600 text-white flex items-center justify-center shadow-sm group-hover:bg-crimson-700 transition">
+            <i data-lucide="heart-pulse" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-extrabold text-lg tracking-tight text-slate-900">Life<span class="text-crimson-600">Pulse</span></span>
+              <span class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-crimson-50 text-crimson-700 border border-crimson-200">v2.4</span>
+            </div>
+            <p class="hidden sm:block text-[11px] text-slate-500 -mt-0.5">Smart Emergency Blood Network</p>
+          </div>
+        </a>
+      </div>
+
+      <!-- Desktop Quick Nav Pills -->
+      <nav class="hidden xl:flex items-center gap-1" id="top-nav-links">
+        <button data-route="home" class="nav-pill whitespace-nowrap px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5">
+          <i data-lucide="activity" class="w-4 h-4"></i> Command Center
+        </button>
+        <button data-route="search" class="nav-pill whitespace-nowrap px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5">
+          <i data-lucide="radar" class="w-4 h-4"></i> Donor Search
+        </button>
+        <button data-route="sos" class="nav-pill whitespace-nowrap px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5">
+          <i data-lucide="siren" class="w-4 h-4"></i> Emergency SOS
+        </button>
+        <button data-route="dashboard" class="nav-pill whitespace-nowrap px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5">
+          <i data-lucide="id-card" class="w-4 h-4"></i> Donor Hub
+        </button>
+        <button data-route="admin" class="nav-pill whitespace-nowrap px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5">
+          <i data-lucide="database" class="w-4 h-4"></i> Blood Bank
+        </button>
+      </nav>
+
+      <!-- Right Controls -->
+      <div class="flex items-center gap-2">
+        <button id="btn-firebase-config" class="hidden sm:inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition" title="Configure Firebase Connection">
+          <span id="db-status-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="db-status-label">Demo Sync Active</span>
+        </button>
+
+        <button id="btn-quick-sos" class="inline-flex whitespace-nowrap items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-crimson-600 hover:bg-crimson-700 text-white shadow-sm transition">
+          <span class="w-2 h-2 rounded-full bg-white pulse-dot"></span>
+          <span>SOS Broadcast</span>
+        </button>
+
+        <div id="header-user-area" class="flex items-center gap-2">
+          <button id="btn-header-auth" data-route="auth" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition">
+            <i data-lucide="log-in" class="w-4 h-4"></i>
+            <span>Login</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- App Shell: Collapsible Sidebar + Main SPA Viewport -->
+  <div class="flex-1 flex max-w-7xl w-full mx-auto relative">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-900/40 z-30 hidden lg:hidden"></div>
+
+    <!-- Collapsible Sidebar -->
+    <aside id="app-sidebar" class="fixed lg:sticky top-16 left-0 z-30 h-[calc(100vh-4rem)] w-64 bg-white border-r border-slate-200 flex flex-col justify-between p-4 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 overflow-y-auto shrink-0">
+      <div class="space-y-6">
+        <div>
+          <p class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Navigation</p>
+          <div class="space-y-1" id="sidebar-nav-links">
+            <button data-route="home" class="side-link w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-100 transition">
+              <span class="flex items-center gap-2.5"><i data-lucide="activity" class="w-4 h-4"></i> Command Center</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-crimson-100 text-crimson-700" id="side-badge-sos">0</span>
+            </button>
+            <button data-route="auth" class="side-link w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-100 transition">
+              <i data-lucide="user-plus" class="w-4 h-4"></i> Auth &amp; Onboarding
+            </button>
+            <button data-route="search" class="side-link w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-100 transition">
+              <span class="flex items-center gap-2.5"><i data-lucide="search" class="w-4 h-4"></i> Smart Donor Search</span>
+              <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600" id="side-badge-donors">0</span>
+            </button>
+            <button data-route="sos" class="side-link w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-100 transition">
+              <i data-lucide="siren" class="w-4 h-4"></i> SOS Broadcast Center
+            </button>
+            <button data-route="dashboard" class="side-link w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-100 transition">
+              <i data-lucide="id-card" class="w-4 h-4"></i> Donor Dashboard
+            </button>
+            <button data-route="admin" class="side-link w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-100 transition">
+              <span class="flex items-center gap-2.5"><i data-lucide="shield-check" class="w-4 h-4"></i> Blood Bank &amp; Admin</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800" id="side-badge-expiring">0</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-700">Demo &amp; Data Tools</span>
+            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-crimson-600"></i>
+          </div>
+          <p class="text-[11px] text-slate-500 leading-relaxed">Populate realistic donors, hospital SOS alerts &amp; 42-day blood bags for live demo.</p>
+          <button id="btn-sidebar-seed" class="w-full py-2 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5">
+            <i data-lucide="database-zap" class="w-3.5 h-3.5"></i> Seed Demo Data
+          </button>
+          <button id="btn-remove-seed" class="w-full py-2 px-3 rounded-lg border border-crimson-200 bg-white hover:bg-crimson-50 text-crimson-700 text-xs font-semibold transition flex items-center justify-center gap-1.5">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Remove Seed Data
+          </button>
+        </div>
+      </div>
+
+      <div class="pt-4 border-t border-slate-200 space-y-2">
+        <div id="sidebar-user-card" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+          <p class="font-semibold text-slate-800" id="sidebar-user-name">Guest Visitor</p>
+          <p class="text-slate-500" id="sidebar-user-role">Not signed in</p>
+        </div>
+        <button id="btn-sidebar-firebase" class="w-full py-1.5 px-2.5 rounded-lg text-xs text-slate-600 hover:bg-slate-100 flex items-center gap-2 transition">
+          <i data-lucide="settings" class="w-3.5 h-3.5"></i> Firebase Setup
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main SPA Page Container -->
+    <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6">
+
+      <!-- ==================== PAGE 1: HOME & LIVE COMMAND CENTER ==================== -->
+      <section id="page-home" class="spa-page space-y-6">
+        <!-- Hero Banner -->
+        <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-crimson-900 text-white p-6 sm:p-8 shadow-lg">
+          <div class="relative z-10 max-w-3xl space-y-4">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-medium text-crimson-100">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              Real-Time Emergency Blood Dispatch Network
+            </div>
+            <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
+              Every Drop Counts. Connect Eligible Donors in <span class="text-crimson-400">Under 90 Seconds</span>.
+            </h1>
+            <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
+              LifePulse bridges hospitals, blood banks, and verified donors with Haversine geo-radius matching, automated 90-day medical cooldown protection, and 42-day blood bag expiry tracking.
+            </p>
+            <div class="flex flex-wrap gap-3 pt-1">
+              <button data-route="sos" class="px-5 py-2.5 rounded-xl bg-crimson-600 hover:bg-crimson-500 text-white text-sm font-semibold shadow-sm transition flex items-center gap-2">
+                <i data-lucide="siren" class="w-4 h-4"></i> Broadcast Emergency SOS
+              </button>
+              <button data-route="search" class="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-sm font-semibold transition flex items-center gap-2">
+                <i data-lucide="radar" class="w-4 h-4"></i> Find Nearby Donors
+              </button>
+              <button data-route="auth" class="px-5 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-sm font-semibold transition flex items-center gap-2">
+                <i data-lucide="heart-handshake" class="w-4 h-4 text-crimson-600"></i> Become a Donor
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Pulse Stats -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Registered Donors</span>
+              <span class="w-9 h-9 rounded-xl bg-crimson-50 text-crimson-600 flex items-center justify-center"><i data-lucide="users" class="w-4 h-4"></i></span>
+            </div>
+            <p id="stat-total-donors" class="text-2xl sm:text-3xl font-extrabold text-slate-900">0</p>
+            <p id="stat-eligible-sub" class="text-xs text-emerald-600 font-medium mt-1">0 eligible today</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Active SOS Alerts</span>
+              <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="siren" class="w-4 h-4"></i></span>
+            </div>
+            <p id="stat-active-sos" class="text-2xl sm:text-3xl font-extrabold text-crimson-600">0</p>
+            <p class="text-xs text-slate-500 mt-1">Pending &amp; donor assigned</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Units Available Today</span>
+              <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="droplets" class="w-4 h-4"></i></span>
+            </div>
+            <p id="stat-units-available" class="text-2xl sm:text-3xl font-extrabold text-slate-900">0</p>
+            <p id="stat-expiring-sub" class="text-xs text-amber-600 font-medium mt-1">0 expiring within 7d</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Lives Saved</span>
+              <span class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center"><i data-lucide="heart" class="w-4 h-4"></i></span>
+            </div>
+            <p id="stat-lives-saved" class="text-2xl sm:text-3xl font-extrabold text-slate-900">0</p>
+            <p class="text-xs text-slate-500 mt-1">Fulfilled requests &amp; logs</p>
+          </div>
+        </div>
+
+        <!-- Live Emergency Ticker -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-crimson-50/60">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-crimson-600 pulse-dot"></span>
+              <h2 class="text-sm font-bold text-slate-900">Live Emergency SOS Ticker</h2>
+            </div>
+            <button data-route="sos" class="text-xs font-semibold text-crimson-600 hover:text-crimson-700 flex items-center gap-1">
+              View All Requests <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <div id="live-ticker-container" class="p-4 overflow-hidden bg-white">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Blood Compatibility Interactive Matrix -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Interactive Blood Compatibility Matrix</h2>
+              <p class="text-xs sm:text-sm text-slate-500">Select a patient's blood group to highlight compatible Red Blood Cell (RBC) donor groups.</p>
+            </div>
+            <div id="compat-summary-badge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-crimson-50 border border-crimson-200 text-xs font-semibold text-crimson-700">
+              Patient: <span id="compat-selected-label">O-</span>
+            </div>
+          </div>
+
+          <!-- Patient Blood Group Selector -->
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">1. Select Patient Blood Group (Recipient)</p>
+            <div id="compat-patient-buttons" class="grid grid-cols-4 sm:grid-cols-8 gap-2">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Compatible Donor Highlight Grid -->
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">2. Compatible Donor Blood Groups</p>
+            <div id="compat-donor-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <div id="compat-clinical-note" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-600 flex items-start gap-2.5">
+            <i data-lucide="info" class="w-4 h-4 text-crimson-600 shrink-0 mt-0.5"></i>
+            <span id="compat-note-text">Select any blood group above to inspect RBC compatibility rules and available stock.</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PAGE 2: AUTHENTICATION & ONBOARDING ==================== -->
+      <section id="page-auth" class="spa-page hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 class="text-2xl font-extrabold text-slate-900">Authentication &amp; Role-Based Onboarding</h1>
+            <p class="text-sm text-slate-500">Register as a Donor or Hospital / Recipient. Admin access must be provisioned by an administrator.</p>
+          </div>
+          <button id="btn-auth-seed" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+            <i data-lucide="database-zap" class="w-4 h-4 text-amber-400"></i> Seed Demo Data
+          </button>
+        </div>
+
+        <div class="grid lg:grid-cols-12 gap-6">
+          <!-- Left: Auth Card -->
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+            <div class="flex p-1 rounded-xl bg-slate-100">
+              <button id="tab-login-btn" class="flex-1 py-2 rounded-lg text-sm font-semibold bg-white text-slate-900 shadow-sm transition">Sign In</button>
+              <button id="tab-register-btn" class="flex-1 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition">Create Account</button>
+            </div>
+
+            <!-- Login Form -->
+            <form id="form-login" class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+                <input type="email" id="login-email" required placeholder="arjun.donor@lifepulse.org" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-crimson-500 focus:border-crimson-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+                <input type="password" id="login-password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-crimson-500 focus:border-crimson-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Role</label>
+                <select id="login-role" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-crimson-500 outline-none">
+                  <option value="donor">Donor</option>
+                  <option value="hospital">Hospital / Recipient</option>
+                  <option value="admin">Admin / Blood Bank</option>
+                </select>
+              </div>
+              <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-sm font-semibold shadow-sm transition">
+                Sign In to LifePulse
+              </button>
+            </form>
+
+            <!-- Register Form -->
+            <form id="form-register" class="space-y-4 hidden">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Select Account Role</label>
+                <div class="grid grid-cols-3 gap-2" id="reg-role-group">
+                  <button type="button" data-role="donor" class="reg-role-btn py-2 px-3 rounded-xl border-2 border-crimson-600 bg-crimson-50 text-crimson-700 text-xs font-bold">Donor</button>
+                  <button type="button" data-role="hospital" class="reg-role-btn py-2 px-3 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-semibold">Hospital</button>
+                </div>
+                <input type="hidden" id="reg-role" value="donor" />
+              </div>
+
+              <div class="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name / Organization *</label>
+                  <input type="text" id="reg-name" required placeholder="e.g., Priyaadarshini R." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-crimson-500 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Email Address *</label>
+                  <input type="email" id="reg-email" required placeholder="priya@example.com" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-crimson-500 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Password *</label>
+                  <input type="password" id="reg-password" required minlength="6" placeholder="Min 6 characters" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-crimson-500 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Phone Number *</label>
+                  <input type="tel" id="reg-phone" required placeholder="+91 98400 12345" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-crimson-500 outline-none" />
+                </div>
+              </div>
+
+              <!-- Donor-Specific Fields -->
+              <div id="reg-donor-fields" class="space-y-3 pt-2 border-t border-slate-100">
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Age (18–65) *</label>
+                    <input type="number" id="reg-age" min="18" max="65" value="24" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-crimson-500 outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Gender *</label>
+                    <select id="reg-gender" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-crimson-500 outline-none">
+                      <option value="Female">Female</option>
+                      <option value="Male">Male</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+                  <div class="col-span-2 sm:col-span-1">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Blood Group *</label>
+                    <select id="reg-blood" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white font-semibold text-crimson-700 focus:ring-2 focus:ring-crimson-500 outline-none">
+                      <option value="O+">O+</option><option value="O-">O-</option>
+                      <option value="A+">A+</option><option value="A-">A-</option>
+                      <option value="B+">B+</option><option value="B-">B-</option>
+                      <option value="AB+">AB+</option><option value="AB-">AB-</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="grid sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">City / Pincode *</label>
+                    <input type="text" id="reg-city" value="Chennai - 600001" placeholder="City - Pincode" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-crimson-500 outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Last Donation Date (optional)</label>
+                    <input type="date" id="reg-last-donation" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-crimson-500 outline-none" />
+                  </div>
+                </div>
+
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold text-slate-700">GPS Coordinates (for Haversine Geo-Radius)</span>
+                    <button type="button" id="btn-geolocate" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition">
+                      <i data-lucide="map-pin" class="w-3.5 h-3.5 text-crimson-600"></i> Use My Current Location
+                    </button>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <input type="number" step="any" id="reg-lat" value="13.0827" placeholder="Latitude" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+                    <input type="number" step="any" id="reg-lng" value="80.2707" placeholder="Longitude" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+                  </div>
+                </div>
+              </div>
+
+              <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-sm font-semibold shadow-sm transition">
+                Complete Registration
+              </button>
+            </form>
+          </div>
+
+          <!-- Right: Quick Demo Accounts & Firebase Setup -->
+          <div class="lg:col-span-5 space-y-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="zap" class="w-4 h-4 text-amber-500"></i> 1-Click Demo Role Switcher
+              </h3>
+              <p class="text-xs text-slate-500">Jump straight into any role for your live project demonstration.</p>
+              <div class="space-y-2">
+                <button type="button" data-demo-login="donor" class="w-full p-3 rounded-xl border border-slate-200 hover:border-crimson-300 hover:bg-crimson-50/40 text-left transition flex items-center justify-between">
+                  <div>
+                    <p class="text-xs font-bold text-slate-900">Arjun Karthik (Verified Donor · O-)</p>
+                    <p class="text-[11px] text-slate-500">Ready to donate · Adyar, Chennai</p>
+                  </div>
+                  <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold">Donor</span>
+                </button>
+                <button type="button" data-demo-login="hospital" class="w-full p-3 rounded-xl border border-slate-200 hover:border-crimson-300 hover:bg-crimson-50/40 text-left transition flex items-center justify-between">
+                  <div>
+                    <p class="text-xs font-bold text-slate-900">Apollo Emergency Trauma Center</p>
+                    <p class="text-[11px] text-slate-500">Broadcast SOS &amp; track dispatches</p>
+                  </div>
+                  <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">Hospital</span>
+                </button>
+                <button type="button" data-demo-login="admin" class="w-full p-3 rounded-xl border border-slate-200 hover:border-crimson-300 hover:bg-crimson-50/40 text-left transition flex items-center justify-between">
+                  <div>
+                    <p class="text-xs font-bold text-slate-900">Dr. Meenakshi (Blood Bank Admin)</p>
+                    <p class="text-[11px] text-slate-500">Manage 42-day stock &amp; verify donors</p>
+                  </div>
+                  <span class="px-2 py-0.5 rounded bg-slate-900 text-white text-[10px] font-bold">Admin</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-900">Firebase Cloud Persistence</h3>
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600" id="auth-fb-badge">Local Demo Store</span>
+              </div>
+              <p class="text-xs text-slate-500 leading-relaxed">Connect your own Firebase Project (Auth + Firestore) anytime without changing code.</p>
+              <button type="button" id="btn-auth-open-fb" class="w-full py-2 px-3 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
+                Configure Firebase Credentials
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PAGE 3: SMART DONOR SEARCH & GEO-RADIUS FILTER ==================== -->
+      <section id="page-search" class="spa-page hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 class="text-2xl font-extrabold text-slate-900">Smart Donor Search &amp; Geo-Radius Filter</h1>
+            <p class="text-sm text-slate-500">Haversine GPS distance calculation with automatic 90-day medical cooldown protection.</p>
+          </div>
+          <div class="inline-flex p-1 rounded-xl bg-slate-200/70">
+            <button id="btn-view-grid" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm flex items-center gap-1.5">
+              <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> Grid View
+            </button>
+            <button id="btn-view-radar" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
+              <i data-lucide="radar" class="w-3.5 h-3.5"></i> Radar Map View
+            </button>
+          </div>
+        </div>
+
+        <!-- Filter Bar -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Blood Group</label>
+            <select id="filter-blood" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+              <option value="ALL">All Blood Groups</option>
+              <option value="O-">O-</option><option value="O+">O+</option>
+              <option value="A-">A-</option><option value="A+">A+</option>
+              <option value="B-">B-</option><option value="B+">B+</option>
+              <option value="AB-">AB-</option><option value="AB+">AB+</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">City / Area</label>
+            <input type="text" id="filter-city" placeholder="e.g., Adyar, Anna Nagar..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Availability Status</label>
+            <select id="filter-status" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+              <option value="ALL">All Statuses</option>
+              <option value="ELIGIBLE">Available &amp; Eligible</option>
+              <option value="RECOVERY">In 90-Day Recovery</option>
+              <option value="UNAVAILABLE">Temporarily Unavailable</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Distance Radius (Haversine)</label>
+            <select id="filter-radius" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+              <option value="5">Within 5 km</option>
+              <option value="10">Within 10 km</option>
+              <option value="25">Within 25 km</option>
+              <option value="ALL" selected>All Distances</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Reference Hospital Hub</label>
+            <select id="filter-hub" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+              <option value="13.0604,80.2496">Apollo Greams Road (Central)</option>
+              <option value="13.0067,80.2572">Adyar Fortis Malar</option>
+              <option value="13.0850,80.2101">Anna Nagar KHM Hospital</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Results Count -->
+        <div class="flex items-center justify-between text-xs text-slate-500">
+          <span id="search-results-count">Showing 0 donors</span>
+          <button id="btn-reset-filters" class="text-crimson-600 font-semibold hover:underline">Reset Filters</button>
+        </div>
+
+        <!-- Grid Card View -->
+        <div id="search-grid-container" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Interactive Visual Radar/Map View -->
+        <div id="search-radar-container" class="hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="grid lg:grid-cols-12 gap-6 items-center">
+            <div class="lg:col-span-7 flex flex-col items-center">
+              <div class="relative w-full max-w-md aspect-square">
+                <canvas id="donor-radar-canvas" class="w-full h-full rounded-2xl bg-slate-900 border border-slate-700 cursor-pointer"></canvas>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-2">Click any pulsing donor blip on the radar to inspect distance &amp; eligibility.</p>
+            </div>
+            <div class="lg:col-span-5 space-y-3" id="radar-inspector-panel">
+              <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
+                Select a donor pin on the radar to view profile, Haversine distance, and cooldown status.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PAGE 4: EMERGENCY SOS BROADCAST CENTER ==================== -->
+      <section id="page-sos" class="spa-page hidden space-y-6">
+        <div>
+          <h1 class="text-2xl font-extrabold text-slate-900">Emergency SOS Broadcast Center</h1>
+          <p class="text-sm text-slate-500">Raise critical blood requests and automatically dispatch alerts to compatible donors within 10 km.</p>
+        </div>
+
+        <div class="grid lg:grid-cols-12 gap-6">
+          <!-- Left: SOS Broadcast Form -->
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div class="flex items-center gap-2 text-crimson-600 font-bold text-sm">
+              <i data-lucide="siren" class="w-4 h-4"></i> New Emergency Blood Request
+            </div>
+            <form id="form-sos" class="space-y-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Patient Name *</label>
+                <input type="text" id="sos-patient" required placeholder="e.g., Ramesh Kumar" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-crimson-500" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Required Blood Group *</label>
+                  <select id="sos-blood" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white font-semibold text-crimson-700">
+                    <option value="O-">O-</option><option value="O+">O+</option>
+                    <option value="A-">A-</option><option value="A+">A+</option>
+                    <option value="B-">B-</option><option value="B+">B+</option>
+                    <option value="AB-">AB-</option><option value="AB+">AB+</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Units Needed *</label>
+                  <input type="number" id="sos-units" min="1" max="10" value="2" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Urgency Level *</label>
+                <select id="sos-urgency" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                  <option value="Critical - Within 2 Hrs">Critical - Within 2 Hrs</option>
+                  <option value="Urgent - Same Day">Urgent - Same Day</option>
+                  <option value="Planned">Planned</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Hospital Name *</label>
+                <input type="text" id="sos-hospital" required value="Apollo Hospital, Greams Road" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div class="col-span-1">
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">City</label>
+                  <input type="text" id="sos-city" required value="Chennai" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Lat</label>
+                  <input type="number" step="any" id="sos-lat" value="13.0604" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Lng</label>
+                  <input type="number" step="any" id="sos-lng" value="80.2496" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs" />
+                </div>
+              </div>
+              <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2">
+                <i data-lucide="radio" class="w-4 h-4"></i> Broadcast SOS &amp; Auto-Match Donors
+              </button>
+            </form>
+          </div>
+
+          <!-- Right: Automated Matching Engine Output + Live Request Tracker -->
+          <div class="lg:col-span-7 space-y-5">
+            <!-- Matched Donors Dispatch Result -->
+            <div id="sos-match-panel" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hidden space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <i data-lucide="send" class="w-4 h-4 text-emerald-600"></i> Automated 10 km Dispatch Log
+                </h3>
+                <span id="sos-match-count" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">0 Matched</span>
+              </div>
+              <div id="sos-match-list" class="space-y-2 max-h-56 overflow-y-auto"></div>
+            </div>
+
+            <!-- Live Request Tracker -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-900">Live Request Tracker</h3>
+                <span class="text-xs text-slate-500">Pending → Donor Assigned → Fulfilled</span>
+              </div>
+              <div id="sos-tracker-list" class="space-y-3">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PAGE 5: DONOR PERSONAL DASHBOARD & DIGITAL CARD ==================== -->
+      <section id="page-dashboard" class="spa-page hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 class="text-2xl font-extrabold text-slate-900">Donor Personal Dashboard</h1>
+            <p class="text-sm text-slate-500">Track your 90-day eligibility, manage SOS availability, and download your QR Donor ID &amp; Certificate.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="dash-donor-selector" class="px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white font-medium">
+              <!-- Allows switching active donor profile if viewing as Admin/Guest -->
+            </select>
+          </div>
+        </div>
+
+        <div class="grid lg:grid-cols-12 gap-6">
+          <!-- Left: Eligibility Ring, Availability Toggle & Gamification -->
+          <div class="lg:col-span-5 space-y-5">
+            <!-- Eligibility Countdown Ring -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col items-center text-center space-y-4">
+              <div class="relative w-40 h-40">
+                <svg class="w-40 h-40 -rotate-90" viewBox="0 0 120 120">
+                  <circle cx="60" cy="60" r="52" fill="none" stroke="#E2E8F0" stroke-width="10" />
+                  <circle id="dash-ring-progress" cx="60" cy="60" r="52" fill="none" stroke="#10B981" stroke-width="10" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="0" />
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                  <span id="dash-days-num" class="text-3xl font-extrabold text-slate-900">0</span>
+                  <span id="dash-days-label" class="text-[11px] font-semibold text-slate-500 uppercase">Days Left</span>
+                </div>
+              </div>
+              <div id="dash-eligibility-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i> Ready to Save Lives
+              </div>
+
+              <!-- One-Click Availability Toggle -->
+              <div class="w-full pt-3 border-t border-slate-100 flex items-center justify-between">
+                <div class="text-left">
+                  <p class="text-xs font-bold text-slate-800">SOS Alert Availability</p>
+                  <p id="dash-avail-sub" class="text-[11px] text-slate-500">Available for nearby emergencies</p>
+                </div>
+                <button id="btn-toggle-availability" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition">
+                  Available for SOS
+                </button>
+              </div>
+            </div>
+
+            <!-- Gamification & Milestones -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-900">Impact &amp; Milestones</h3>
+                <span id="dash-points-pill" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 text-xs font-extrabold">0 pts</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-center" id="dash-badges-grid">
+                <!-- Populated dynamically -->
+              </div>
+              <div class="grid grid-cols-2 gap-2 pt-2">
+                <button id="btn-log-donation" class="py-2.5 px-3 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5">
+                  <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Log Donation
+                </button>
+                <button id="btn-open-cert" class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5">
+                  <i data-lucide="award" class="w-3.5 h-3.5 text-amber-400"></i> Certificate
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Digital Donor ID Card + Donation History -->
+          <div class="lg:col-span-7 space-y-5">
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-900">Digital Donor ID Card</h3>
+                <div class="flex gap-2">
+                  <button id="btn-print-id" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                    <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print ID
+                  </button>
+                </div>
+              </div>
+
+              <!-- Virtual ID Card -->
+              <div id="digital-id-card" class="rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-crimson-900 text-white p-6 shadow-md flex flex-col sm:flex-row items-center justify-between gap-5">
+                <div class="space-y-3 flex-1 w-full">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold tracking-widest uppercase text-crimson-300 flex items-center gap-1.5">
+                      <i data-lucide="heart-pulse" class="w-4 h-4"></i> LifePulse Verified Donor
+                    </span>
+                    <span id="id-verified-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">Verified</span>
+                  </div>
+                  <div>
+                    <p id="id-donor-name" class="text-xl font-extrabold tracking-tight">—</p>
+                    <p id="id-donor-meta" class="text-xs text-slate-300 mt-0.5">—</p>
+                  </div>
+                  <div class="flex items-center gap-4 pt-1">
+                    <div class="px-3.5 py-2 rounded-xl bg-crimson-600 text-white text-center">
+                      <span class="block text-[9px] uppercase tracking-wider text-crimson-100">Blood</span>
+                      <span id="id-donor-blood" class="text-lg font-extrabold">—</span>
+                    </div>
+                    <div class="text-xs space-y-0.5">
+                      <p class="text-slate-400">Donor ID: <span id="id-donor-code" class="text-white font-mono font-semibold">—</span></p>
+                      <p class="text-slate-400">Total Donations: <span id="id-donor-count" class="text-white font-semibold">0</span></p>
+                    </div>
+                  </div>
+                </div>
+                <div class="bg-white p-2.5 rounded-xl shrink-0">
+                  <div id="donor-qr-code" class="w-24 h-24 flex items-center justify-center"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Personal Donation Logs -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <h3 class="text-sm font-bold text-slate-900">Donation History</h3>
+              <div id="dash-history-list" class="space-y-2 text-xs">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PAGE 6: BLOOD BANK INVENTORY & EXPIRY PREDICTOR ==================== -->
+      <section id="page-admin" class="spa-page hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 class="text-2xl font-extrabold text-slate-900">Blood Bank Inventory &amp; Expiry Predictor</h1>
+            <p class="text-sm text-slate-500">Real-time stock analytics, 42-day shelf-life tracking, 7-day expiry alerts, and donor verification.</p>
+          </div>
+          <button id="btn-admin-seed" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition">
+            <i data-lucide="database-zap" class="w-4 h-4 text-amber-400"></i> Seed Demo Data
+          </button>
+        </div>
+
+        <!-- Expiry Alert Banner -->
+        <div id="admin-expiry-banner" class="hidden p-4 rounded-2xl bg-amber-50 border border-amber-300 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 shrink-0"></i>
+            <div>
+              <p id="admin-expiry-title" class="text-sm font-bold text-amber-900">0 Blood Bags Expiring Within 7 Days</p>
+              <p class="text-xs text-amber-700">Prioritize highlighted bags below to prevent wastage.</p>
+            </div>
+          </div>
+          <button id="btn-filter-expiring" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold">Show Expiring</button>
+        </div>
+
+        <!-- Chart.js Analytics Row -->
+        <div class="grid lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-900">Blood Stock Levels by Group (Low Stock &lt; 4 Units in Red)</h3>
+            </div>
+            <div class="relative h-72">
+              <canvas id="chart-inventory-bar"></canvas>
+            </div>
+          </div>
+          <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-900">SOS Requests vs. Fulfilled</h3>
+            </div>
+            <div class="relative h-72">
+              <canvas id="chart-sos-doughnut"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Blood Bag Stock Manager -->
+        <div class="grid lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="plus-square" class="w-4 h-4 text-crimson-600"></i> Add Collected Blood Unit
+            </h3>
+            <form id="form-add-bag" class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Bag ID *</label>
+                <input type="text" id="bag-id" required placeholder="BAG-CH-2026-099" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Blood Group *</label>
+                <select id="bag-blood" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white font-semibold">
+                  <option value="O+">O+</option><option value="O-">O-</option>
+                  <option value="A+">A+</option><option value="A-">A-</option>
+                  <option value="B+">B+</option><option value="B-">B-</option>
+                  <option value="AB+">AB+</option><option value="AB-">AB-</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Collection Date *</label>
+                <input type="date" id="bag-collection-date" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex items-center justify-between">
+                <span class="text-slate-600">Auto Expiry (+42 Days):</span>
+                <span id="bag-expiry-preview" class="font-bold text-slate-900">—</span>
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-sm font-semibold transition">
+                Add Blood Bag to Stock
+              </button>
+            </form>
+          </div>
+
+          <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-slate-900">Blood Bag Inventory</h3>
+              <button id="btn-show-all-bags" class="text-xs font-semibold text-crimson-600 hover:underline hidden">Show All Bags</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                  <tr>
+                    <th class="py-2 pr-3">Bag ID</th>
+                    <th class="py-2 px-3">Group</th>
+                    <th class="py-2 px-3">Collected</th>
+                    <th class="py-2 px-3">Expiry (+42d)</th>
+                    <th class="py-2 px-3">Status</th>
+                    <th class="py-2 pl-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-bags-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Donor Verification Queue -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+          <h3 class="text-sm font-bold text-slate-900">Donor Verification &amp; User Queue</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                <tr>
+                  <th class="py-2 pr-3">Donor Name</th>
+                  <th class="py-2 px-3">Group</th>
+                  <th class="py-2 px-3">City &amp; Phone</th>
+                  <th class="py-2 px-3">Cooldown</th>
+                  <th class="py-2 px-3">Verified</th>
+                  <th class="py-2 pl-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="admin-donors-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Modal: Certificate of Appreciation -->
+  <div id="modal-certificate" class="fixed inset-0 z-50 bg-slate-900/60 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Certificate of Appreciation</h3>
+        <button id="btn-close-cert" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="print-area" class="flex justify-center bg-slate-100 p-3 rounded-xl overflow-hidden">
+        <canvas id="certificate-canvas" width="900" height="600" class="w-full h-auto rounded-lg shadow bg-white"></canvas>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="btn-download-cert" class="px-4 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-semibold flex items-center gap-1.5">
+          <i data-lucide="download" class="w-4 h-4"></i> Download PNG
+        </button>
+        <button id="btn-print-cert" class="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700">Print</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Firebase Configuration -->
+  <div id="modal-firebase" class="fixed inset-0 z-50 bg-slate-900/60 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Connect Live Firebase Project</h3>
+        <button id="btn-close-fb" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Paste your Firebase Web App config JSON below to enable live Cloud Firestore &amp; Firebase Auth. Leave empty to use the built-in persistent Demo Engine.
+      </p>
+      <textarea id="fb-config-input" rows="7" placeholder='{"apiKey": "...", "authDomain": "...", "projectId": "...", "storageBucket": "...", "messagingSenderId": "...", "appId": "..."}' class="w-full p-3 rounded-xl border border-slate-300 font-mono text-xs focus:ring-2 focus:ring-crimson-500 outline-none"></textarea>
+      <div class="flex items-center justify-between gap-2">
+        <button id="btn-fb-disconnect" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-50">Use Demo Mode</button>
+        <button id="btn-fb-connect" class="px-4 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-semibold">Save &amp; Connect Firebase</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Respond to SOS -->
+  <div id="modal-respond-sos" class="fixed inset-0 z-50 bg-slate-900/60 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Respond to Emergency SOS</h3>
+        <button id="btn-close-respond" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="respond-sos-details" class="p-3.5 rounded-xl bg-crimson-50 border border-crimson-200 text-xs space-y-1"></div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Select Eligible Donor to Assign</label>
+        <select id="respond-donor-select" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"></select>
+      </div>
+      <button id="btn-confirm-respond" class="w-full py-2.5 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-sm font-semibold">
+        Confirm &amp; Assign Donor
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS, BLOOD COMPATIBILITY & PURE MATH HELPERS
+    // =========================================================================
+    const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+
+    // Patient (Recipient) -> Compatible Donor Blood Groups (RBC Transfusion)
+    const COMPATIBILITY_MAP = {
+      'O-': ['O-'],
+      'O+': ['O-', 'O+'],
+      'A-': ['O-', 'A-'],
+      'A+': ['O-', 'O+', 'A-', 'A+'],
+      'B-': ['O-', 'B-'],
+      'B+': ['O-', 'O+', 'B-', 'B+'],
+      'AB-': ['O-', 'A-', 'B-', 'AB-'],
+      'AB+': ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+']
+    };
+
+    const COMPATIBILITY_NOTES = {
+      'O-': 'O- patients can only receive O- red blood cells. O- is the universal RBC donor.',
+      'O+': 'O+ patients can receive O- and O+ red blood cells.',
+      'A-': 'A- patients can receive A- and O- red blood cells.',
+      'A+': 'A+ patients can receive A+, A-, O+, and O- red blood cells.',
+      'B-': 'B- patients can receive B- and O- red blood cells.',
+      'B+': 'B+ patients can receive B+, B-, O+, and O- red blood cells.',
+      'AB-': 'AB- patients can receive AB-, A-, B-, and O- red blood cells.',
+      'AB+': 'AB+ is the universal RBC recipient and can receive all 8 blood groups.'
+    };
+
+    // Haversine formula returning distance in kilometers
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const R = 6371;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    // 90-Day Cooldown Date Math
+    function getCooldownStatus(lastDonationDate) {
+      if (!lastDonationDate) {
+        return { inCooldown: false, daysSince: null, daysRemaining: 0, label: 'Eligible Now' };
+      }
+      const last = new Date(lastDonationDate + 'T00:00:00');
+      const now = new Date();
+      const diffMs = now.getTime() - last.getTime();
+      const daysSince = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+      if (daysSince < 90 && daysSince >= 0) {
+        const remaining = 90 - daysSince;
+        return {
+          inCooldown: true,
+          daysSince,
+          daysRemaining: remaining,
+          label: `In Recovery (Eligible in ${remaining} days)`
+        };
+      }
+      return { inCooldown: false, daysSince, daysRemaining: 0, label: 'Eligible Now' };
+    }
+
+    function addDaysISO(dateStr, days) {
+      const d = new Date(dateStr + 'T00:00:00');
+      d.setDate(d.getDate() + days);
+      return d.toISOString().split('T')[0];
+    }
+
+    function daysUntilDate(dateStr) {
+      const target = new Date(dateStr + 'T00:00:00');
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      return Math.ceil((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+    }
+
+    function todayISO() {
+      return new Date().toISOString().split('T')[0];
+    }
+
+    // =========================================================================
+    // 2. DATA LAYER (FIREBASE CLOUD FIRESTORE + LOCAL DEMO ENGINE)
+    // =========================================================================
+    const STORE_KEY = 'lifepulse_db_v2';
+    const FB_CONFIG_KEY = 'lifepulse_firebase_config';
+    const LEGACY_DEMO_RECORDS = {
+      donors: {
+        'DNR-1001': { email: 'arjun.donor@lifepulse.org' },
+        'DNR-1002': { email: 'priya.n@lifepulse.org' },
+        'DNR-1003': { email: 'vikram.r@lifepulse.org' },
+        'DNR-1004': { email: 'sneha.s@lifepulse.org' },
+        'DNR-1005': { email: 'karthik.m@lifepulse.org' },
+        'DNR-1006': { email: 'divya.b@lifepulse.org' },
+        'DNR-1007': { email: 'rohan.s@lifepulse.org' }
+      },
+      sos_requests: {
+        'SOS-201': { hospitalName: 'Apollo Hospital, Greams Road' },
+        'SOS-202': { hospitalName: 'Fortis Malar Hospital, Adyar' },
+        'SOS-203': { hospitalName: 'MIOT International, Manapakkam' },
+        'SOS-204': { hospitalName: 'Kauvery Hospital, Alwarpet' }
+      },
+      inventory: {
+        'BAG-CH-101': { bloodGroup: 'O+', shelfLife: 42 },
+        'BAG-CH-102': { bloodGroup: 'O+', shelfLife: 42 },
+        'BAG-CH-103': { bloodGroup: 'O+', shelfLife: 42 },
+        'BAG-CH-104': { bloodGroup: 'O+', shelfLife: 42 },
+        'BAG-CH-105': { bloodGroup: 'O+', shelfLife: 42 },
+        'BAG-CH-106': { bloodGroup: 'O-', shelfLife: 42 },
+        'BAG-CH-107': { bloodGroup: 'O-', shelfLife: 42 },
+        'BAG-CH-108': { bloodGroup: 'A+', shelfLife: 42 },
+        'BAG-CH-109': { bloodGroup: 'A+', shelfLife: 42 },
+        'BAG-CH-110': { bloodGroup: 'A+', shelfLife: 42 },
+        'BAG-CH-111': { bloodGroup: 'A+', shelfLife: 42 },
+        'BAG-CH-112': { bloodGroup: 'A-', shelfLife: 42 },
+        'BAG-CH-113': { bloodGroup: 'B+', shelfLife: 42 },
+        'BAG-CH-114': { bloodGroup: 'B+', shelfLife: 42 },
+        'BAG-CH-115': { bloodGroup: 'B+', shelfLife: 42 },
+        'BAG-CH-116': { bloodGroup: 'B-', shelfLife: 42 },
+        'BAG-CH-117': { bloodGroup: 'AB+', shelfLife: 42 },
+        'BAG-CH-118': { bloodGroup: 'AB+', shelfLife: 42 },
+        'BAG-CH-119': { bloodGroup: 'AB-', shelfLife: 42 }
+      },
+      donation_logs: {
+        'LOG-01': { donorId: 'DNR-1001', hospital: 'Apollo Greams Road' },
+        'LOG-02': { donorId: 'DNR-1001', hospital: 'Fortis Malar' },
+        'LOG-03': { donorId: 'DNR-1006', hospital: 'Kauvery Hospital' }
+      }
+    };
+
+    const state = {
+      route: 'home',
+      useFirebase: false,
+      fbApp: null,
+      fbAuth: null,
+      fbDb: null,
+      fbUnsubscribers: [],
+      authUnsubscribe: null,
+      currentUser: null, // { id, name, email, role, donorId }
+      selectedPatientBlood: 'O-',
+      searchView: 'grid', // 'grid' | 'radar'
+      filterExpiringOnly: false,
+      activeRespondSosId: null,
+      selectedDashboardDonorId: null,
+      donors: [],
+      sosRequests: [],
+      inventory: [],
+      donationLogs: []
+    };
+
+    function safeGetStorage(key) {
+      try { return localStorage.getItem(key); } catch { return null; }
+    }
+    function safeSetStorage(key, val) {
+      try { localStorage.setItem(key, val); } catch { /* ignore in restricted storage */ }
+    }
+
+    function persistLocalStore() {
+      safeSetStorage(STORE_KEY, JSON.stringify({
+        donors: state.donors,
+        sosRequests: state.sosRequests,
+        inventory: state.inventory,
+        donationLogs: state.donationLogs,
+        currentUser: state.currentUser
+      }));
+    }
+
+    // Seed Realistic Demo Data
+    async function seedDemoData(showToastMsg = true) {
+      const today = new Date();
+      const fmt = (offsetDays) => {
+        const d = new Date(today);
+        d.setDate(d.getDate() + offsetDays);
+        return d.toISOString().split('T')[0];
+      };
+
+      const demoDonors = [
+        { id: 'DNR-1001', name: 'Arjun Karthik', email: 'arjun.donor@lifepulse.org', age: 27, gender: 'Male', bloodGroup: 'O-', phone: '+91 98401 11223', city: 'Adyar, Chennai - 600020', lat: 13.0067, lng: 80.2572, lastDonationDate: fmt(-120), available: true, verified: true, points: 450, donationsCount: 5 },
+        { id: 'DNR-1002', name: 'Priyaadarshini Nair', email: 'priya.n@lifepulse.org', age: 24, gender: 'Female', bloodGroup: 'A+', phone: '+91 98402 33445', city: 'T. Nagar, Chennai - 600017', lat: 13.0418, lng: 80.2341, lastDonationDate: fmt(-35), available: true, verified: true, points: 250, donationsCount: 3 },
+        { id: 'DNR-1003', name: 'Vikramaditya Rao', email: 'vikram.r@lifepulse.org', age: 31, gender: 'Male', bloodGroup: 'B+', phone: '+91 98403 55667', city: 'Nungambakkam, Chennai - 600034', lat: 13.0569, lng: 80.2425, lastDonationDate: fmt(-105), available: true, verified: true, points: 150, donationsCount: 2 },
+        { id: 'DNR-1004', name: 'Sneha Sundaram', email: 'sneha.s@lifepulse.org', age: 22, gender: 'Female', bloodGroup: 'AB-', phone: '+91 98404 77889', city: 'Anna Nagar, Chennai - 600040', lat: 13.0850, lng: 80.2101, lastDonationDate: fmt(-150), available: true, verified: true, points: 100, donationsCount: 1 },
+        { id: 'DNR-1005', name: 'Karthikeyan M.', email: 'karthik.m@lifepulse.org', age: 29, gender: 'Male', bloodGroup: 'O+', phone: '+91 98405 99001', city: 'Velachery, Chennai - 600042', lat: 12.9815, lng: 80.2180, lastDonationDate: fmt(-18), available: false, verified: false, points: 100, donationsCount: 1 },
+        { id: 'DNR-1006', name: 'Divya Bharathi', email: 'divya.b@lifepulse.org', age: 26, gender: 'Female', bloodGroup: 'B-', phone: '+91 98406 44556', city: 'Mylapore, Chennai - 600004', lat: 13.0368, lng: 80.2676, lastDonationDate: fmt(-98), available: true, verified: true, points: 520, donationsCount: 6 },
+        { id: 'DNR-1007', name: 'Rohan Subramanian', email: 'rohan.s@lifepulse.org', age: 33, gender: 'Male', bloodGroup: 'A-', phone: '+91 98407 22119', city: 'Guindy, Chennai - 600032', lat: 13.0067, lng: 80.2206, lastDonationDate: '', available: true, verified: false, points: 50, donationsCount: 0 }
+      ];
+
+      const demoSos = [
+        { id: 'SOS-201', patientName: 'Senthil Nathan', bloodGroup: 'O-', units: 2, urgency: 'Critical - Within 2 Hrs', hospitalName: 'Apollo Hospital, Greams Road', city: 'Chennai', lat: 13.0604, lng: 80.2496, status: 'Pending', assignedDonorName: '', createdAt: fmt(0) },
+        { id: 'SOS-202', patientName: 'Lakshmi Narayanan', bloodGroup: 'B+', units: 1, urgency: 'Urgent - Same Day', hospitalName: 'Fortis Malar Hospital, Adyar', city: 'Chennai', lat: 13.0067, lng: 80.2572, status: 'Donor Assigned', assignedDonorName: 'Vikramaditya Rao', createdAt: fmt(-1) },
+        { id: 'SOS-203', patientName: 'Kavitha Rajan', bloodGroup: 'A+', units: 3, urgency: 'Planned', hospitalName: 'MIOT International, Manapakkam', city: 'Chennai', lat: 13.0213, lng: 80.1848, status: 'Fulfilled', assignedDonorName: 'Priyaadarshini Nair', createdAt: fmt(-4) },
+        { id: 'SOS-204', patientName: 'Harishankar V.', bloodGroup: 'AB-', units: 1, urgency: 'Critical - Within 2 Hrs', hospitalName: 'Kauvery Hospital, Alwarpet', city: 'Chennai', lat: 13.0338, lng: 80.2546, status: 'Pending', assignedDonorName: '', createdAt: fmt(0) }
+      ];
+
+      // Create blood bags (some expiring within 7 days, some fresh, some low-stock groups)
+      const demoInventory = [
+        { id: 'BAG-CH-101', bloodGroup: 'O+', collectionDate: fmt(-38), expiryDate: fmt(4), status: 'Available' },
+        { id: 'BAG-CH-102', bloodGroup: 'O+', collectionDate: fmt(-10), expiryDate: fmt(32), status: 'Available' },
+        { id: 'BAG-CH-103', bloodGroup: 'O+', collectionDate: fmt(-6), expiryDate: fmt(36), status: 'Available' },
+        { id: 'BAG-CH-104', bloodGroup: 'O+', collectionDate: fmt(-4), expiryDate: fmt(38), status: 'Available' },
+        { id: 'BAG-CH-105', bloodGroup: 'O+', collectionDate: fmt(-2), expiryDate: fmt(40), status: 'Available' },
+        { id: 'BAG-CH-106', bloodGroup: 'O-', collectionDate: fmt(-39), expiryDate: fmt(3), status: 'Available' },
+        { id: 'BAG-CH-107', bloodGroup: 'O-', collectionDate: fmt(-12), expiryDate: fmt(30), status: 'Available' },
+        { id: 'BAG-CH-108', bloodGroup: 'A+', collectionDate: fmt(-8), expiryDate: fmt(34), status: 'Available' },
+        { id: 'BAG-CH-109', bloodGroup: 'A+', collectionDate: fmt(-5), expiryDate: fmt(37), status: 'Available' },
+        { id: 'BAG-CH-110', bloodGroup: 'A+', collectionDate: fmt(-3), expiryDate: fmt(39), status: 'Available' },
+        { id: 'BAG-CH-111', bloodGroup: 'A+', collectionDate: fmt(-1), expiryDate: fmt(41), status: 'Available' },
+        { id: 'BAG-CH-112', bloodGroup: 'A-', collectionDate: fmt(-37), expiryDate: fmt(5), status: 'Available' },
+        { id: 'BAG-CH-113', bloodGroup: 'B+', collectionDate: fmt(-14), expiryDate: fmt(28), status: 'Available' },
+        { id: 'BAG-CH-114', bloodGroup: 'B+', collectionDate: fmt(-9), expiryDate: fmt(33), status: 'Available' },
+        { id: 'BAG-CH-115', bloodGroup: 'B+', collectionDate: fmt(-2), expiryDate: fmt(40), status: 'Available' },
+        { id: 'BAG-CH-116', bloodGroup: 'B-', collectionDate: fmt(-20), expiryDate: fmt(22), status: 'Available' },
+        { id: 'BAG-CH-117', bloodGroup: 'AB+', collectionDate: fmt(-15), expiryDate: fmt(27), status: 'Available' },
+        { id: 'BAG-CH-118', bloodGroup: 'AB+', collectionDate: fmt(-5), expiryDate: fmt(37), status: 'Available' },
+        { id: 'BAG-CH-119', bloodGroup: 'AB-', collectionDate: fmt(-40), expiryDate: fmt(2), status: 'Available' }
+      ];
+
+      const demoLogs = [
+        { id: 'LOG-01', donorId: 'DNR-1001', donorName: 'Arjun Karthik', bloodGroup: 'O-', hospital: 'Apollo Greams Road', date: fmt(-120), units: 1 },
+        { id: 'LOG-02', donorId: 'DNR-1001', donorName: 'Arjun Karthik', bloodGroup: 'O-', hospital: 'Fortis Malar', date: fmt(-225), units: 1 },
+        { id: 'LOG-03', donorId: 'DNR-1006', donorName: 'Divya Bharathi', bloodGroup: 'B-', hospital: 'Kauvery Hospital', date: fmt(-98), units: 1 }
+      ];
+
+      [demoDonors, demoSos, demoInventory, demoLogs].forEach(records => {
+        records.forEach(record => { record.isDemoData = true; });
+      });
+
+      state.donors = demoDonors;
+      state.sosRequests = demoSos;
+      state.inventory = demoInventory;
+      state.donationLogs = demoLogs;
+      if (!state.selectedDashboardDonorId) state.selectedDashboardDonorId = 'DNR-1001';
+
+      if (state.useFirebase && state.fbDb) {
+        try {
+          const batch = state.fbDb.batch();
+          demoDonors.forEach(d => batch.set(state.fbDb.collection('donors').doc(d.id), d));
+          demoSos.forEach(s => batch.set(state.fbDb.collection('sos_requests').doc(s.id), s));
+          demoInventory.forEach(b => batch.set(state.fbDb.collection('inventory').doc(b.id), b));
+          demoLogs.forEach(l => batch.set(state.fbDb.collection('donation_logs').doc(l.id), l));
+          await batch.commit();
+        } catch (err) {
+          showToast('Firestore write error: ' + err.message, 'error');
+        }
+      } else {
+        persistLocalStore();
+      }
+
+      renderAll();
+      if (showToastMsg) showToast('Demo dataset seeded: 7 donors, 4 SOS alerts & 19 blood bags!', 'success');
+    }
+
+    function isDemoSeedRecord(collection, record) {
+      if (record.isDemoData === true) return true;
+      const signature = LEGACY_DEMO_RECORDS[collection] && LEGACY_DEMO_RECORDS[collection][record.id];
+      if (!signature) return false;
+      return Object.keys(signature).every(key => {
+        if (key !== 'shelfLife') return record[key] === signature[key];
+        const collectionDate = new Date(record.collectionDate + 'T00:00:00');
+        const expiryDate = new Date(record.expiryDate + 'T00:00:00');
+        const shelfLifeDays = (expiryDate.getTime() - collectionDate.getTime()) / (1000 * 60 * 60 * 24);
+        return shelfLifeDays === signature[key];
+      });
+    }
+
+    async function removeDemoData() {
+      if (!window.confirm('Remove only LifePulse demo seed records? Real user and operational records will be kept.')) return;
+
+      const collections = {
+        donors: state.donors,
+        sos_requests: state.sosRequests,
+        inventory: state.inventory,
+        donation_logs: state.donationLogs
+      };
+
+      try {
+        let removedCount = 0;
+        if (state.useFirebase && state.fbDb) {
+          const names = Object.keys(collections);
+          const snapshots = await Promise.all(names.map(name => state.fbDb.collection(name).get()));
+          const batch = state.fbDb.batch();
+          snapshots.forEach((snapshot, index) => {
+            snapshot.docs.forEach(doc => {
+              if (isDemoSeedRecord(names[index], { id: doc.id, ...doc.data() })) {
+                batch.delete(doc.ref);
+                removedCount += 1;
+              }
+            });
+          });
+          if (removedCount) await batch.commit();
+        } else {
+          Object.keys(collections).forEach(name => {
+            const keptRecords = collections[name].filter(record => !isDemoSeedRecord(name, record));
+            removedCount += collections[name].length - keptRecords.length;
+            if (name === 'sos_requests') state.sosRequests = keptRecords;
+            else if (name === 'donation_logs') state.donationLogs = keptRecords;
+            else state[name] = keptRecords;
+          });
+          persistLocalStore();
+          renderAll();
+        }
+        showToast(removedCount ? `Removed ${removedCount} demo seed record(s).` : 'No demo seed records found.', 'success');
+      } catch (error) {
+        showToast('Could not remove demo seed data: ' + error.message, 'error');
+      }
+    }
+
+    async function saveEntity(colName, id, data) {
+      if (state.useFirebase && state.fbDb) {
+        await state.fbDb.collection(colName).doc(id).set(data, { merge: true });
+      } else {
+        persistLocalStore();
+        renderAll();
+      }
+    }
+
+    async function deleteEntity(colName, id) {
+      if (state.useFirebase && state.fbDb) {
+        await state.fbDb.collection(colName).doc(id).delete();
+      } else {
+        persistLocalStore();
+        renderAll();
+      }
+    }
+
+    async function connectFirebase(configObj) {
+      try {
+        if (!configObj || !configObj.apiKey || !configObj.projectId || !configObj.authDomain || !configObj.appId) {
+          throw new Error('Firebase config is missing a required field.');
+        }
+        state.fbUnsubscribers.forEach(unsubscribe => unsubscribe());
+        state.fbUnsubscribers = [];
+        if (state.authUnsubscribe) state.authUnsubscribe();
+        const existingApp = firebase.apps.find(app => app.name === '[DEFAULT]');
+        if (existingApp && existingApp.options.projectId !== configObj.projectId) {
+          await existingApp.delete();
+        }
+        state.fbApp = firebase.apps.find(app => app.name === '[DEFAULT]') || firebase.initializeApp(configObj);
+        state.fbAuth = firebase.auth();
+        state.fbDb = firebase.firestore();
+        await state.fbAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+        state.useFirebase = true;
+        safeSetStorage(FB_CONFIG_KEY, JSON.stringify(configObj));
+
+        document.getElementById('db-status-dot').className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+        document.getElementById('db-status-label').textContent = 'Firebase Live';
+        document.getElementById('auth-fb-badge').textContent = 'Cloud Firestore Connected';
+
+        // Real-time listeners
+        const watchCollection = (collection, onUpdate) => {
+          const unsubscribe = state.fbDb.collection(collection).onSnapshot(
+            snapshot => {
+              onUpdate(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+              renderAll();
+            },
+            error => showToast(`Firestore ${collection} listener failed: ${error.message}`, 'error')
+          );
+          state.fbUnsubscribers.push(unsubscribe);
+        };
+        watchCollection('donors', docs => { state.donors = docs; });
+        watchCollection('sos_requests', docs => { state.sosRequests = docs; });
+        watchCollection('inventory', docs => { state.inventory = docs; });
+        watchCollection('donation_logs', docs => { state.donationLogs = docs; });
+
+        state.authUnsubscribe = state.fbAuth.onAuthStateChanged(async user => {
+          if (!user) {
+            state.currentUser = null;
+            renderHeaderUser();
+            return;
+          }
+          try {
+            const profile = await state.fbDb.collection('users').doc(user.uid).get();
+            if (!profile.exists) {
+              state.currentUser = null;
+              showToast('Signed-in account has no LifePulse profile. Please register or contact an administrator.', 'error');
+            } else {
+              const data = profile.data();
+              const token = await user.getIdTokenResult();
+              const role = token.claims.admin === true ? 'admin' : data.role;
+              if (!['donor', 'hospital', 'admin'].includes(role) || (data.role === 'admin' && token.claims.admin !== true)) {
+                state.currentUser = null;
+                await state.fbAuth.signOut();
+                showToast('This account does not have a valid authorized role.', 'error');
+                return;
+              }
+              state.currentUser = {
+                id: user.uid,
+                name: data.name || user.displayName || user.email.split('@')[0],
+                email: user.email,
+                role,
+                donorId: data.donorId || null
+              };
+            }
+            renderAll();
+          } catch (error) {
+            showToast('Could not load your Firebase profile: ' + error.message, 'error');
+          }
+        });
+
+        showToast('Connected to live Firebase Auth & Firestore!', 'success');
+      } catch (err) {
+        state.useFirebase = false;
+        showToast('Firebase connection failed, using Demo Sync: ' + err.message, 'error');
+      }
+    }
+
+    // =========================================================================
+    // 3. UI HELPERS: TOASTS, ROUTING, SIDEBAR
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-900 text-white border-emerald-700',
+        error: 'bg-crimson-700 text-white border-crimson-800',
+        info: 'bg-slate-900 text-white border-slate-700'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs font-medium flex items-center justify-between gap-3 transition-all ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${message}</span><button class="text-white/70 hover:text-white font-bold">&times;</button>`;
+      el.querySelector('button').addEventListener('click', () => el.remove());
+      container.appendChild(el);
+      setTimeout(() => { if (el.parentNode) el.remove(); }, 4500);
+    }
+
+    function navigateTo(route) {
+      const valid = ['home', 'auth', 'search', 'sos', 'dashboard', 'admin'];
+      if (!valid.includes(route)) route = 'home';
+      state.route = route;
+      if (window.location.hash !== '#/' + route) {
+        try { history.replaceState(null, '', '#/' + route); } catch { /* ignore */ }
+      }
+
+      document.querySelectorAll('.spa-page').forEach(sec => sec.classList.add('hidden'));
+      const target = document.getElementById('page-' + route);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-pill, .side-link').forEach(btn => {
+        btn.classList.toggle('nav-active', btn.dataset.route === route);
+      });
+
+      // Close mobile sidebar
+      document.getElementById('app-sidebar').classList.add('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.add('hidden');
+
+      if (route === 'search' && state.searchView === 'radar') drawRadar();
+      if (route === 'admin') renderCharts();
+      if (route === 'dashboard') renderDashboard();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================================
+    // 4. RENDERING: PAGE 1 (COMMAND CENTER & COMPATIBILITY MATRIX)
+    // =========================================================================
+    function renderHome() {
+      const totalDonors = state.donors.length;
+      const eligibleDonors = state.donors.filter(d => d.available && !getCooldownStatus(d.lastDonationDate).inCooldown).length;
+      const activeSos = state.sosRequests.filter(s => s.status !== 'Fulfilled').length;
+      const availableUnits = state.inventory.filter(b => b.status === 'Available').length;
+      const expiring7d = state.inventory.filter(b => b.status === 'Available' && daysUntilDate(b.expiryDate) <= 7).length;
+      const fulfilledCount = state.sosRequests.filter(s => s.status === 'Fulfilled').length;
+      const livesSaved = fulfilledCount * 2 + state.donationLogs.length;
+
+      document.getElementById('stat-total-donors').textContent = totalDonors;
+      document.getElementById('stat-eligible-sub').textContent = `${eligibleDonors} eligible today`;
+      document.getElementById('stat-active-sos').textContent = activeSos;
+      document.getElementById('stat-units-available').textContent = availableUnits;
+      document.getElementById('stat-expiring-sub').textContent = `${expiring7d} expiring within 7d`;
+      document.getElementById('stat-lives-saved').textContent = livesSaved;
+
+      document.getElementById('side-badge-sos').textContent = activeSos;
+      document.getElementById('side-badge-donors').textContent = totalDonors;
+      document.getElementById('side-badge-expiring').textContent = expiring7d;
+
+      // Live Emergency Ticker
+      const tickerContainer = document.getElementById('live-ticker-container');
+      const urgentReqs = state.sosRequests.filter(s => s.status !== 'Fulfilled');
+      if (urgentReqs.length === 0) {
+        tickerContainer.innerHTML = `<div class="text-center py-4 text-xs text-slate-500">All emergency SOS requests are currently fulfilled. Use <strong>Broadcast SOS</strong> to test a new alert.</div>`;
+      } else {
+        const cardsHtml = urgentReqs.map(req => {
+          const dist = haversineKm(13.0604, 80.2496, req.lat || 13.06, req.lng || 80.25).toFixed(1);
+          const urgClass = req.urgency.startsWith('Critical') ? 'bg-crimson-100 text-crimson-700' : 'bg-amber-100 text-amber-800';
+          return `
+            <div class="w-80 shrink-0 p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3 mr-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-11 h-11 rounded-xl bg-crimson-600 text-white font-extrabold text-sm flex items-center justify-center shrink-0">${req.bloodGroup}</div>
+                <div class="min-w-0">
+                  <p class="text-xs font-bold text-slate-900 truncate">${req.hospitalName}</p>
+                  <p class="text-[11px] text-slate-500">${req.units} unit(s) · ${dist} km away</p>
+                  <span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-semibold ${urgClass}">${req.urgency}</span>
+                </div>
+              </div>
+              <button data-respond-sos="${req.id}" class="btn-ticker-respond px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-crimson-600 text-white text-[11px] font-semibold shrink-0 transition">
+                Respond
+              </button>
+            </div>
+          `;
+        }).join('');
+        // Duplicate track for smooth continuous marquee when >= 2 items
+        const trackContent = urgentReqs.length >= 2 ? cardsHtml + cardsHtml : cardsHtml;
+        tickerContainer.innerHTML = `<div class="${urgentReqs.length >= 2 ? 'ticker-track' : 'flex flex-wrap gap-3'}">${trackContent}</div>`;
+        tickerContainer.querySelectorAll('.btn-ticker-respond').forEach(btn => {
+          btn.addEventListener('click', () => openRespondModal(btn.dataset.respondSos));
+        });
+      }
+
+      renderCompatibilityMatrix();
+    }
+
+    function renderCompatibilityMatrix() {
+      const selected = state.selectedPatientBlood;
+      const compatible = COMPATIBILITY_MAP[selected] || [];
+      document.getElementById('compat-selected-label').textContent = selected;
+      document.getElementById('compat-note-text').textContent = COMPATIBILITY_NOTES[selected] || '';
+
+      const pContainer = document.getElementById('compat-patient-buttons');
+      pContainer.innerHTML = BLOOD_GROUPS.map(bg => {
+        const active = bg === selected;
+        return `<button data-patient-bg="${bg}" class="py-2.5 rounded-xl text-sm font-bold border transition ${active ? 'bg-crimson-600 text-white border-crimson-600 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-crimson-300'}">${bg}</button>`;
+      }).join('');
+      pContainer.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedPatientBlood = btn.dataset.patientBg;
+          renderCompatibilityMatrix();
+        });
+      });
+
+      const dContainer = document.getElementById('compat-donor-grid');
+      dContainer.innerHTML = BLOOD_GROUPS.map(bg => {
+        const isMatch = compatible.includes(bg);
+        const units = state.inventory.filter(b => b.bloodGroup === bg && b.status === 'Available').length;
+        return `
+          <div class="p-3 rounded-xl border text-center transition ${isMatch ? 'bg-emerald-50 border-emerald-400 shadow-sm' : 'bg-slate-50 border-slate-200 opacity-45'}">
+            <div class="text-base font-extrabold ${isMatch ? 'text-emerald-800' : 'text-slate-500'}">${bg}</div>
+            <div class="text-[10px] font-semibold mt-0.5 ${isMatch ? 'text-emerald-700' : 'text-slate-400'}">${isMatch ? 'Compatible' : 'Incompatible'}</div>
+            <div class="text-[10px] text-slate-500 mt-1">${units} units</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 5. RENDERING: PAGE 3 (SMART DONOR SEARCH & RADAR)
+    // =========================================================================
+    function getFilteredDonors() {
+      const blood = document.getElementById('filter-blood').value;
+      const city = document.getElementById('filter-city').value.trim().toLowerCase();
+      const status = document.getElementById('filter-status').value;
+      const radius = document.getElementById('filter-radius').value;
+      const [hubLat, hubLng] = document.getElementById('filter-hub').value.split(',').map(Number);
+
+      return state.donors.map(d => {
+        const distanceKm = haversineKm(hubLat, hubLng, d.lat || 13.08, d.lng || 80.27);
+        const cooldown = getCooldownStatus(d.lastDonationDate);
+        return { ...d, distanceKm, cooldown };
+      }).filter(d => {
+        if (blood !== 'ALL' && d.bloodGroup !== blood) return false;
+        if (city && !d.city.toLowerCase().includes(city)) return false;
+        if (status === 'ELIGIBLE' && (!d.available || d.cooldown.inCooldown)) return false;
+        if (status === 'RECOVERY' && !d.cooldown.inCooldown) return false;
+        if (status === 'UNAVAILABLE' && (d.available || d.cooldown.inCooldown)) return false;
+        if (radius !== 'ALL' && d.distanceKm > Number(radius)) return false;
+        return true;
+      }).sort((a, b) => a.distanceKm - b.distanceKm);
+    }
+
+    function renderSearch() {
+      const filtered = getFilteredDonors();
+      document.getElementById('search-results-count').textContent = `Showing ${filtered.length} of ${state.donors.length} registered donors`;
+
+      const grid = document.getElementById('search-grid-container');
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">No donors match your current filters. Try expanding the distance radius or resetting filters.</div>`;
+      } else {
+        grid.innerHTML = filtered.map(d => {
+          const isLocked = d.cooldown.inCooldown;
+          let badgeHtml = '';
+          if (isLocked) {
+            badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">${d.cooldown.label}</span>`;
+          } else if (d.available) {
+            badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Available for SOS</span>`;
+          } else {
+            badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">Unavailable</span>`;
+          }
+
+          return `
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4">
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <div class="w-11 h-11 rounded-xl bg-crimson-50 border border-crimson-200 text-crimson-700 font-extrabold text-sm flex items-center justify-center shrink-0">${d.bloodGroup}</div>
+                  <div>
+                    <div class="flex items-center gap-1.5">
+                      <h3 class="text-sm font-bold text-slate-900">${d.name}</h3>
+                      ${d.verified ? '<i data-lucide="badge-check" class="w-4 h-4 text-emerald-600" title="Verified Donor"></i>' : ''}
+                    </div>
+                    <p class="text-xs text-slate-500">${d.city}</p>
+                  </div>
+                </div>
+                <span class="text-xs font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded-lg">${d.distanceKm.toFixed(1)} km</span>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                ${badgeHtml}
+                <button data-alert-donor="${d.id}" ${isLocked || !d.available ? 'disabled' : ''} class="btn-ping-donor px-3 py-1.5 rounded-lg text-xs font-semibold transition ${isLocked || !d.available ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-crimson-600 hover:bg-crimson-700 text-white'}">
+                  ${isLocked ? 'Locked (Cooldown)' : 'Send SOS Ping'}
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        grid.querySelectorAll('.btn-ping-donor').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const donor = state.donors.find(x => x.id === btn.dataset.alertDonor);
+            if (donor) showToast(`Emergency SOS SMS/Push sent to ${donor.name} (${donor.phone})!`, 'success');
+          });
+        });
+      }
+
+      if (state.searchView === 'radar') drawRadar(filtered);
+      lucide.createIcons();
+    }
+
+    let radarBlips = [];
+    function drawRadar(filteredList) {
+      const donors = filteredList || getFilteredDonors();
+      const canvas = document.getElementById('donor-radar-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const size = 440;
+      canvas.width = size;
+      canvas.height = size;
+      const cx = size / 2;
+      const cy = size / 2;
+      const maxR = 190;
+      const [hubLat, hubLng] = document.getElementById('filter-hub').value.split(',').map(Number);
+
+      ctx.clearRect(0, 0, size, size);
+      // Concentric rings (5km, 10km, 25km)
+      [1, 0.66, 0.33].forEach((scale, idx) => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, maxR * scale, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.7)';
+        ctx.font = '10px Inter, sans-serif';
+        const labels = ['25 km', '10 km', '5 km'];
+        ctx.fillText(labels[idx], cx + 4, cy - maxR * scale + 12);
+      });
+
+      // Crosshairs
+      ctx.beginPath();
+      ctx.moveTo(cx - maxR, cy); ctx.lineTo(cx + maxR, cy);
+      ctx.moveTo(cx, cy - maxR); ctx.lineTo(cx, cy + maxR);
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.15)';
+      ctx.stroke();
+
+      // Center Hospital Marker
+      ctx.beginPath();
+      ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+      ctx.fillStyle = '#DC2626';
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 10px Inter, sans-serif';
+      ctx.fillText('H', cx - 3.5, cy + 3.5);
+
+      radarBlips = [];
+      donors.forEach((d, i) => {
+        const dLat = (d.lat || 13.06) - hubLat;
+        const dLng = (d.lng || 80.25) - hubLng;
+        const angle = Math.atan2(dLat, dLng) || (i * 1.1);
+        const rNorm = Math.min(d.distanceKm / 25, 0.96);
+        const px = cx + Math.cos(angle) * (rNorm * maxR);
+        const py = cy - Math.sin(angle) * (rNorm * maxR);
+        const isReady = d.available && !d.cooldown.inCooldown;
+
+        ctx.beginPath();
+        ctx.arc(px, py, 9, 0, Math.PI * 2);
+        ctx.fillStyle = isReady ? '#10B981' : '#F59E0B';
+        ctx.fill();
+        ctx.strokeStyle = '#0F172A';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'bold 9px Inter, sans-serif';
+        ctx.fillText(d.bloodGroup, px - 9, py + 3);
+        radarBlips.push({ x: px, y: py, donor: d });
+      });
+    }
+
+    // =========================================================================
+    // 6. RENDERING: PAGE 4 (SOS BROADCAST & AUTOMATED MATCHING)
+    // =========================================================================
+    function renderSosTracker() {
+      const container = document.getElementById('sos-tracker-list');
+      if (state.sosRequests.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-500">No SOS requests logged yet.</p>`;
+        return;
+      }
+      container.innerHTML = state.sosRequests.map(req => {
+        const statusStyles = {
+          'Pending': 'bg-crimson-100 text-crimson-700',
+          'Donor Assigned': 'bg-amber-100 text-amber-800',
+          'Fulfilled': 'bg-emerald-100 text-emerald-700'
+        };
+        return `
+          <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-start gap-3">
+              <div class="w-10 h-10 rounded-xl bg-crimson-600 text-white font-extrabold text-xs flex items-center justify-center shrink-0">${req.bloodGroup}</div>
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h4 class="text-sm font-bold text-slate-900">${req.patientName}</h4>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${statusStyles[req.status] || 'bg-slate-200'}">${req.status}</span>
+                </div>
+                <p class="text-xs text-slate-600">${req.hospitalName} · ${req.units} Unit(s) · ${req.urgency}</p>
+                ${req.assignedDonorName ? `<p class="text-[11px] text-emerald-700 font-semibold mt-0.5">Assigned Donor: ${req.assignedDonorName}</p>` : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              ${req.status === 'Pending' ? `<button data-assign-sos="${req.id}" class="btn-sos-assign px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Assign Donor</button>` : ''}
+              ${req.status !== 'Fulfilled' ? `<button data-fulfill-sos="${req.id}" class="btn-sos-fulfill px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Mark Fulfilled</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.btn-sos-assign').forEach(b => {
+        b.addEventListener('click', () => openRespondModal(b.dataset.assignSos));
+      });
+      container.querySelectorAll('.btn-sos-fulfill').forEach(b => {
+        b.addEventListener('click', async () => {
+          const req = state.sosRequests.find(r => r.id === b.dataset.fulfillSos);
+          if (!req) return;
+          req.status = 'Fulfilled';
+          await saveEntity('sos_requests', req.id, req);
+          showToast(`SOS ${req.id} marked as Fulfilled!`, 'success');
+        });
+      });
+    }
+
+    // =========================================================================
+    // 7. RENDERING: PAGE 5 (DONOR PERSONAL DASHBOARD & QR ID CARD)
+    // =========================================================================
+    function getActiveDashboardDonor() {
+      if (state.currentUser && state.currentUser.donorId) {
+        const found = state.donors.find(d => d.id === state.currentUser.donorId);
+        if (found) return found;
+      }
+      if (state.selectedDashboardDonorId) {
+        const found = state.donors.find(d => d.id === state.selectedDashboardDonorId);
+        if (found) return found;
+      }
+      return state.donors[0] || null;
+    }
+
+    function renderDashboard() {
+      const selector = document.getElementById('dash-donor-selector');
+      selector.innerHTML = state.donors.map(d => `<option value="${d.id}">${d.name} (${d.bloodGroup})</option>`).join('');
+      const donor = getActiveDashboardDonor();
+      if (!donor) return;
+      selector.value = donor.id;
+
+      const cd = getCooldownStatus(donor.lastDonationDate);
+      const circumference = 326.7;
+      const progressFrac = cd.inCooldown ? (90 - cd.daysRemaining) / 90 : 1;
+      const ring = document.getElementById('dash-ring-progress');
+      ring.style.strokeDashoffset = circumference * (1 - progressFrac);
+      ring.setAttribute('stroke', cd.inCooldown ? '#F59E0B' : '#10B981');
+
+      document.getElementById('dash-days-num').textContent = cd.inCooldown ? cd.daysRemaining : '0';
+      document.getElementById('dash-days-label').textContent = cd.inCooldown ? 'Days Left' : 'Eligible';
+
+      const badge = document.getElementById('dash-eligibility-badge');
+      if (cd.inCooldown) {
+        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold';
+        badge.innerHTML = `<i data-lucide="clock" class="w-4 h-4"></i> In Recovery (Eligible in ${cd.daysRemaining}d)`;
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold';
+        badge.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4"></i> Ready to Save Lives`;
+      }
+
+      const toggleBtn = document.getElementById('btn-toggle-availability');
+      const availSub = document.getElementById('dash-avail-sub');
+      if (cd.inCooldown) {
+        toggleBtn.textContent = 'Locked (Cooldown)';
+        toggleBtn.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-200 text-slate-500 cursor-not-allowed';
+        availSub.textContent = 'Auto-locked for 90 days post-donation';
+      } else if (donor.available) {
+        toggleBtn.textContent = 'Available for SOS';
+        toggleBtn.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition';
+        availSub.textContent = 'Receiving emergency alerts within 10 km';
+      } else {
+        toggleBtn.textContent = 'Temporarily Unavailable';
+        toggleBtn.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-700 text-white hover:bg-slate-800 transition';
+        availSub.textContent = 'Paused from emergency broadcasts';
+      }
+
+      // Gamification
+      const pts = donor.points || (donor.donationsCount || 0) * 100;
+      document.getElementById('dash-points-pill').textContent = `${pts} pts`;
+      const count = donor.donationsCount || 0;
+      const milestones = [
+        { title: 'First Drop', req: 1, icon: 'droplet' },
+        { title: 'Life Saver', req: 3, icon: 'heart' },
+        { title: '5x Hero', req: 5, icon: 'trophy' }
+      ];
+      document.getElementById('dash-badges-grid').innerHTML = milestones.map(m => {
+        const unlocked = count >= m.req;
+        return `
+          <div class="p-2.5 rounded-xl border ${unlocked ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-slate-50 border-slate-200 text-slate-400 opacity-60'}">
+            <i data-lucide="${m.icon}" class="w-5 h-5 mx-auto mb-1 ${unlocked ? 'text-amber-500' : ''}"></i>
+            <p class="text-[11px] font-bold">${m.title}</p>
+            <p class="text-[9px]">${unlocked ? 'Unlocked' : `${m.req} donations`}</p>
+          </div>
+        `;
+      }).join('');
+
+      // Digital ID Card
+      document.getElementById('id-donor-name').textContent = donor.name;
+      document.getElementById('id-donor-meta').textContent = `${donor.city} · ${donor.phone}`;
+      document.getElementById('id-donor-blood').textContent = donor.bloodGroup;
+      document.getElementById('id-donor-code').textContent = donor.id;
+      document.getElementById('id-donor-count').textContent = count;
+      document.getElementById('id-verified-badge').textContent = donor.verified ? 'Verified Donor' : 'Pending Verification';
+
+      // QR Code Generation
+      const qrBox = document.getElementById('donor-qr-code');
+      qrBox.innerHTML = '';
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(qrBox, {
+          text: `https://lifepulse.org/verify/${donor.id}?blood=${encodeURIComponent(donor.bloodGroup)}`,
+          width: 96,
+          height: 96,
+          colorDark: '#0F172A',
+          colorLight: '#FFFFFF'
+        });
+      }
+
+      // Donation History
+      const logs = state.donationLogs.filter(l => l.donorId === donor.id);
+      const histEl = document.getElementById('dash-history-list');
+      histEl.innerHTML = logs.length === 0
+        ? `<p class="text-slate-500">No donations logged yet. Click <strong>Log Donation</strong> after donating to earn your certificate!</p>`
+        : logs.map(l => `
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+              <div>
+                <p class="font-semibold text-slate-800">${l.hospital}</p>
+                <p class="text-slate-500">${l.date} · ${l.units} Unit (${l.bloodGroup})</p>
+              </div>
+              <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">+100 pts</span>
+            </div>
+          `).join('');
+
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 8. RENDERING: PAGE 6 (BLOOD BANK INVENTORY, CHARTS & VERIFICATION)
+    // =========================================================================
+    let inventoryChartInstance = null;
+    let sosChartInstance = null;
+
+    function renderCharts() {
+      if (typeof Chart === 'undefined') return;
+      const counts = BLOOD_GROUPS.map(bg => state.inventory.filter(b => b.bloodGroup === bg && b.status === 'Available').length);
+      const barColors = counts.map(c => c < 4 ? '#DC2626' : '#0F172A');
+
+      const barCtx = document.getElementById('chart-inventory-bar').getContext('2d');
+      if (inventoryChartInstance) inventoryChartInstance.destroy();
+      inventoryChartInstance = new Chart(barCtx, {
+        type: 'bar',
+        data: {
+          labels: BLOOD_GROUPS,
+          datasets: [{
+            label: 'Available Units',
+            data: counts,
+            backgroundColor: barColors,
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+        }
+      });
+
+      const pending = state.sosRequests.filter(s => s.status === 'Pending').length;
+      const assigned = state.sosRequests.filter(s => s.status === 'Donor Assigned').length;
+      const fulfilled = state.sosRequests.filter(s => s.status === 'Fulfilled').length;
+
+      const doughCtx = document.getElementById('chart-sos-doughnut').getContext('2d');
+      if (sosChartInstance) sosChartInstance.destroy();
+      sosChartInstance = new Chart(doughCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Pending', 'Donor Assigned', 'Fulfilled'],
+          datasets: [{
+            data: [pending, assigned, fulfilled],
+            backgroundColor: ['#DC2626', '#F59E0B', '#10B981'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '65%',
+          plugins: { legend: { position: 'bottom' } }
+        }
+      });
+    }
+
+    function renderAdmin() {
+      const expiringBags = state.inventory.filter(b => b.status === 'Available' && daysUntilDate(b.expiryDate) <= 7);
+      const banner = document.getElementById('admin-expiry-banner');
+      if (expiringBags.length > 0) {
+        banner.classList.remove('hidden');
+        document.getElementById('admin-expiry-title').textContent = `${expiringBags.length} Blood Bag(s) Expiring Within 7 Days!`;
+      } else {
+        banner.classList.add('hidden');
+      }
+
+      document.getElementById('btn-show-all-bags').classList.toggle('hidden', !state.filterExpiringOnly);
+
+      const bagsToShow = state.filterExpiringOnly ? expiringBags : state.inventory;
+      const bagsTbody = document.getElementById('admin-bags-tbody');
+      bagsTbody.innerHTML = bagsToShow.map(b => {
+        const dLeft = daysUntilDate(b.expiryDate);
+        const isExpiringSoon = b.status === 'Available' && dLeft <= 7;
+        const rowClass = isExpiringSoon ? (dLeft <= 3 ? 'bg-crimson-50' : 'bg-amber-50') : '';
+        return `
+          <tr class="${rowClass}">
+            <td class="py-2.5 pr-3 font-mono font-semibold text-slate-800">${b.id}</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-crimson-100 text-crimson-700 font-bold">${b.bloodGroup}</span></td>
+            <td class="py-2.5 px-3 text-slate-600">${b.collectionDate}</td>
+            <td class="py-2.5 px-3 font-semibold ${isExpiringSoon ? 'text-crimson-700' : 'text-slate-700'}">
+              ${b.expiryDate} ${b.status === 'Available' ? `(${dLeft}d)` : ''}
+            </td>
+            <td class="py-2.5 px-3">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${b.status === 'Available' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">${b.status}</span>
+            </td>
+            <td class="py-2.5 pl-3 text-right">
+              ${b.status === 'Available' ? `<button data-dispatch-bag="${b.id}" class="btn-dispatch-bag text-crimson-600 hover:underline font-semibold">Dispatch</button>` : '—'}
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      bagsTbody.querySelectorAll('.btn-dispatch-bag').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const bag = state.inventory.find(x => x.id === btn.dataset.dispatchBag);
+          if (!bag) return;
+          bag.status = 'Dispatched';
+          await saveEntity('inventory', bag.id, bag);
+          showToast(`Blood bag ${bag.id} marked as Dispatched.`, 'info');
+        });
+      });
+
+      // Donor Verification Queue
+      const donorsTbody = document.getElementById('admin-donors-tbody');
+      donorsTbody.innerHTML = state.donors.map(d => {
+        const cd = getCooldownStatus(d.lastDonationDate);
+        return `
+          <tr>
+            <td class="py-2.5 pr-3 font-semibold text-slate-900">${d.name}</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-crimson-50 text-crimson-700 font-bold">${d.bloodGroup}</span></td>
+            <td class="py-2.5 px-3 text-slate-600">${d.city}<br><span class="text-[10px] text-slate-400">${d.phone}</span></td>
+            <td class="py-2.5 px-3">${cd.inCooldown ? `<span class="text-amber-700 font-semibold">${cd.daysRemaining}d left</span>` : '<span class="text-emerald-700 font-semibold">Ready</span>'}</td>
+            <td class="py-2.5 px-3">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${d.verified ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">
+                ${d.verified ? 'Verified' : 'Pending'}
+              </span>
+            </td>
+            <td class="py-2.5 pl-3 text-right space-x-2">
+              <button data-verify-donor="${d.id}" class="btn-verify-donor text-sky-600 hover:underline font-semibold">${d.verified ? 'Unverify' : 'Verify'}</button>
+              <button data-delete-donor="${d.id}" class="btn-delete-donor text-crimson-600 hover:underline font-semibold">Remove</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      donorsTbody.querySelectorAll('.btn-verify-donor').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const d = state.donors.find(x => x.id === btn.dataset.verifyDonor);
+          if (!d) return;
+          d.verified = !d.verified;
+          await saveEntity('donors', d.id, d);
+          showToast(`${d.name} verification updated.`, 'success');
+        });
+      });
+
+      donorsTbody.querySelectorAll('.btn-delete-donor').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.deleteDonor;
+          state.donors = state.donors.filter(x => x.id !== id);
+          await deleteEntity('donors', id);
+          showToast('Donor record removed.', 'info');
+        });
+      });
+
+      if (state.route === 'admin') renderCharts();
+    }
+
+    function renderHeaderUser() {
+      const userArea = document.getElementById('header-user-area');
+      const sideName = document.getElementById('sidebar-user-name');
+      const sideRole = document.getElementById('sidebar-user-role');
+
+      if (state.currentUser) {
+        sideName.textContent = state.currentUser.name;
+        sideRole.textContent = state.currentUser.role.toUpperCase();
+        userArea.innerHTML = `
+          <span class="hidden md:inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-semibold text-slate-700">${state.currentUser.name} (${state.currentUser.role})</span>
+          <button id="btn-logout" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700">Logout</button>
+        `;
+        document.getElementById('btn-logout').addEventListener('click', async () => {
+          try {
+            if (state.useFirebase && state.fbAuth) await state.fbAuth.signOut();
+            state.currentUser = null;
+            persistLocalStore();
+            renderHeaderUser();
+            showToast('Signed out successfully.', 'info');
+          } catch (error) {
+            showToast('Sign-out failed: ' + error.message, 'error');
+          }
+        });
+      } else {
+        sideName.textContent = 'Guest Visitor';
+        sideRole.textContent = 'Not signed in';
+        userArea.innerHTML = `
+          <button id="btn-header-auth" data-route="auth" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition">
+            <i data-lucide="log-in" class="w-4 h-4"></i><span>Login</span>
+          </button>
+        `;
+        document.getElementById('btn-header-auth').addEventListener('click', () => navigateTo('auth'));
+      }
+      lucide.createIcons();
+    }
+
+    function renderAll() {
+      renderHeaderUser();
+      renderHome();
+      renderSearch();
+      renderSosTracker();
+      renderDashboard();
+      renderAdmin();
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 9. MODALS: RESPOND TO SOS & CERTIFICATE CANVAS
+    // =========================================================================
+    function openRespondModal(sosId) {
+      const req = state.sosRequests.find(s => s.id === sosId);
+      if (!req) return;
+      state.activeRespondSosId = sosId;
+      document.getElementById('respond-sos-details').innerHTML = `
+        <p class="font-bold text-crimson-800">${req.patientName} — Needs ${req.units} Unit(s) of ${req.bloodGroup}</p>
+        <p class="text-slate-700">${req.hospitalName} (${req.urgency})</p>
+      `;
+      const compatibleGroups = COMPATIBILITY_MAP[req.bloodGroup] || [req.bloodGroup];
+      const eligible = state.donors.filter(d => d.available && !getCooldownStatus(d.lastDonationDate).inCooldown && compatibleGroups.includes(d.bloodGroup));
+      const sel = document.getElementById('respond-donor-select');
+      if (eligible.length === 0) {
+        sel.innerHTML = `<option value="">No eligible compatible donors available</option>`;
+      } else {
+        sel.innerHTML = eligible.map(d => `<option value="${d.id}">${d.name} (${d.bloodGroup}) — ${d.city}</option>`).join('');
+      }
+      document.getElementById('modal-respond-sos').classList.remove('hidden');
+      document.getElementById('modal-respond-sos').classList.add('flex');
+    }
+
+    function drawCertificate(donor) {
+      const canvas = document.getElementById('certificate-canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, 900, 600);
+
+      // Decorative border
+      ctx.strokeStyle = '#DC2626';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(24, 24, 852, 552);
+      ctx.strokeStyle = '#0F172A';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(40, 40, 820, 520);
+
+      ctx.fillStyle = '#DC2626';
+      ctx.font = 'bold 20px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('LIFEPULSE EMERGENCY BLOOD NETWORK', 450, 105);
+
+      ctx.fillStyle = '#0F172A';
+      ctx.font = 'bold 42px Inter, sans-serif';
+      ctx.fillText('Certificate of Appreciation', 450, 170);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = '18px Inter, sans-serif';
+      ctx.fillText('Proudly presented to', 450, 230);
+
+      ctx.fillStyle = '#DC2626';
+      ctx.font = 'bold 38px Inter, sans-serif';
+      ctx.fillText(donor.name, 450, 290);
+
+      ctx.fillStyle = '#334155';
+      ctx.font = '18px Inter, sans-serif';
+      ctx.fillText(`Blood Group: ${donor.bloodGroup}  |  Donor ID: ${donor.id}`, 450, 345);
+      ctx.fillText(`For selfless blood donation and saving lives (${donor.donationsCount || 1} total donation(s)).`, 450, 390);
+
+      ctx.fillStyle = '#64748B';
+      ctx.font = '14px Inter, sans-serif';
+      ctx.fillText(`Issued on ${todayISO()} · Verified Medical Director, LifePulse`, 450, 500);
+    }
+
+    // =========================================================================
+    // 10. EVENT WIRING & INITIALIZATION
+    // =========================================================================
+    function initEvents() {
+      // Routing links
+      document.querySelectorAll('[data-route]').forEach(el => {
+        el.addEventListener('click', (e) => {
+          e.preventDefault();
+          navigateTo(el.dataset.route);
+        });
+      });
+
+      document.getElementById('btn-quick-sos').addEventListener('click', () => navigateTo('sos'));
+
+      // Mobile Sidebar toggle
+      const sidebar = document.getElementById('app-sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      document.getElementById('btn-toggle-sidebar').addEventListener('click', () => {
+        sidebar.classList.toggle('-translate-x-full');
+        backdrop.classList.toggle('hidden');
+      });
+      backdrop.addEventListener('click', () => {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      });
+
+      // Seed Demo Data buttons
+      ['btn-sidebar-seed', 'btn-auth-seed', 'btn-admin-seed'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => seedDemoData(true));
+      });
+      document.getElementById('btn-remove-seed').addEventListener('click', removeDemoData);
+
+      // Auth Tab Switch
+      const tabLogin = document.getElementById('tab-login-btn');
+      const tabReg = document.getElementById('tab-register-btn');
+      const formLogin = document.getElementById('form-login');
+      const formReg = document.getElementById('form-register');
+      tabLogin.addEventListener('click', () => {
+        formLogin.classList.remove('hidden'); formReg.classList.add('hidden');
+        tabLogin.className = 'flex-1 py-2 rounded-lg text-sm font-semibold bg-white text-slate-900 shadow-sm transition';
+        tabReg.className = 'flex-1 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
+      });
+      tabReg.addEventListener('click', () => {
+        formReg.classList.remove('hidden'); formLogin.classList.add('hidden');
+        tabReg.className = 'flex-1 py-2 rounded-lg text-sm font-semibold bg-white text-slate-900 shadow-sm transition';
+        tabLogin.className = 'flex-1 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
+      });
+
+      // Registration Role Selector
+      document.querySelectorAll('.reg-role-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const role = btn.dataset.role;
+          document.getElementById('reg-role').value = role;
+          document.querySelectorAll('.reg-role-btn').forEach(b => {
+            b.className = b.dataset.role === role
+              ? 'reg-role-btn py-2 px-3 rounded-xl border-2 border-crimson-600 bg-crimson-50 text-crimson-700 text-xs font-bold'
+              : 'reg-role-btn py-2 px-3 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-semibold';
+          });
+          document.getElementById('reg-donor-fields').classList.toggle('hidden', role !== 'donor');
+        });
+      });
+
+      // Geolocation Button
+      document.getElementById('btn-geolocate').addEventListener('click', () => {
+        if (!navigator.geolocation) {
+          showToast('Geolocation not supported; using Chennai default coordinates.', 'info');
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          pos => {
+            document.getElementById('reg-lat').value = pos.coords.latitude.toFixed(4);
+            document.getElementById('reg-lng').value = pos.coords.longitude.toFixed(4);
+            showToast('GPS coordinates captured!', 'success');
+          },
+          () => showToast('Location permission unavailable in preview; using default coordinates.', 'info')
+        );
+      });
+
+      // Login Submit
+      formLogin.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = document.getElementById('login-email').value.trim();
+        const password = document.getElementById('login-password').value;
+        let role = document.getElementById('login-role').value;
+
+        if (state.useFirebase && state.fbAuth) {
+          try {
+            const cred = await state.fbAuth.signInWithEmailAndPassword(email, password);
+            const profile = await state.fbDb.collection('users').doc(cred.user.uid).get();
+            if (!profile.exists) {
+              await state.fbAuth.signOut();
+              throw new Error('This account has no LifePulse profile. Create an account first.');
+            }
+            const data = profile.data();
+            const token = await cred.user.getIdTokenResult();
+            const authorizedRole = token.claims.admin === true ? 'admin' : data.role;
+            if (!['donor', 'hospital', 'admin'].includes(authorizedRole) || (data.role === 'admin' && token.claims.admin !== true)) {
+              await state.fbAuth.signOut();
+              throw new Error('This account does not have a valid authorized role.');
+            }
+            state.currentUser = {
+              id: cred.user.uid,
+              name: data.name || email.split('@')[0],
+              email,
+              role: authorizedRole,
+              donorId: data.donorId || null
+            };
+            role = state.currentUser.role;
+          } catch (err) {
+            showToast('Firebase Auth error: ' + err.message, 'error');
+            return;
+          }
+        } else {
+          const matchedDonor = state.donors.find(d => d.email === email);
+          state.currentUser = {
+            id: 'USR-' + Date.now(),
+            name: matchedDonor ? matchedDonor.name : email.split('@')[0],
+            email,
+            role,
+            donorId: matchedDonor ? matchedDonor.id : (state.donors[0]?.id || null)
+          };
+          persistLocalStore();
+        }
+        renderHeaderUser();
+        showToast(`Welcome back! Signed in as ${role}.`, 'success');
+        navigateTo(role === 'admin' ? 'admin' : role === 'hospital' ? 'sos' : 'dashboard');
+      });
+
+      // Register Submit
+      formReg.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const role = document.getElementById('reg-role').value;
+        const name = document.getElementById('reg-name').value.trim();
+        const email = document.getElementById('reg-email').value.trim();
+        const password = document.getElementById('reg-password').value;
+        const phone = document.getElementById('reg-phone').value.trim();
+
+        if (state.useFirebase && state.fbAuth) {
+          let cred;
+          try {
+            if (!['donor', 'hospital'].includes(role)) {
+              throw new Error('Admin accounts must be provisioned by an administrator.');
+            }
+            cred = await state.fbAuth.createUserWithEmailAndPassword(email, password);
+          } catch (err) {
+            showToast('Firebase Registration error: ' + err.message, 'error');
+            return;
+          }
+
+          const donorId = role === 'donor' ? 'DNR-' + cred.user.uid : null;
+          const profile = { name, email, role, donorId, createdAt: firebase.firestore.FieldValue.serverTimestamp() };
+          try {
+            await state.fbDb.collection('users').doc(cred.user.uid).set(profile);
+          } catch (err) {
+            await cred.user.delete();
+            showToast('Could not save your Firebase profile: ' + err.message, 'error');
+            return;
+          }
+
+          if (role === 'donor') {
+            const newDonor = {
+              id: donorId,
+              name, email, phone,
+              age: Number(document.getElementById('reg-age').value) || 24,
+              gender: document.getElementById('reg-gender').value,
+              bloodGroup: document.getElementById('reg-blood').value,
+              city: document.getElementById('reg-city').value.trim() || 'Chennai',
+              lat: Number(document.getElementById('reg-lat').value) || 13.0827,
+              lng: Number(document.getElementById('reg-lng').value) || 80.2707,
+              lastDonationDate: document.getElementById('reg-last-donation').value || '',
+              available: true,
+              verified: false,
+              points: 50,
+              donationsCount: 0
+            };
+            state.donors.unshift(newDonor);
+            state.selectedDashboardDonorId = donorId;
+            try {
+              await saveEntity('donors', donorId, newDonor);
+            } catch (err) {
+              showToast('Account created, but donor profile could not be saved: ' + err.message, 'error');
+              return;
+            }
+          }
+
+          state.currentUser = { id: cred.user.uid, name, email, role, donorId };
+        } else {
+          let donorId = null;
+          if (role === 'donor') {
+            donorId = 'DNR-' + Math.floor(1000 + Math.random() * 9000);
+            const newDonor = {
+              id: donorId,
+              name, email, phone,
+              age: Number(document.getElementById('reg-age').value) || 24,
+              gender: document.getElementById('reg-gender').value,
+              bloodGroup: document.getElementById('reg-blood').value,
+              city: document.getElementById('reg-city').value.trim() || 'Chennai',
+              lat: Number(document.getElementById('reg-lat').value) || 13.0827,
+              lng: Number(document.getElementById('reg-lng').value) || 80.2707,
+              lastDonationDate: document.getElementById('reg-last-donation').value || '',
+              available: true,
+              verified: false,
+              points: 50,
+              donationsCount: 0
+            };
+            state.donors.unshift(newDonor);
+            state.selectedDashboardDonorId = donorId;
+            await saveEntity('donors', donorId, newDonor);
+          }
+          state.currentUser = { id: 'USR-' + Date.now(), name, email, role, donorId };
+        }
+
+        persistLocalStore();
+        renderAll();
+        showToast(`Account created for ${name} (${role})!`, 'success');
+        navigateTo(role === 'admin' ? 'admin' : role === 'hospital' ? 'sos' : 'dashboard');
+      });
+
+      // 1-Click Demo Logins
+      document.querySelectorAll('[data-demo-login]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (state.useFirebase) {
+            showToast('Demo sign-in is disabled while connected to Firebase. Use a registered account.', 'info');
+            return;
+          }
+          const role = btn.dataset.demoLogin;
+          if (role === 'donor') {
+            state.currentUser = { id: 'USR-DEMO-D', name: 'Arjun Karthik', email: 'arjun.donor@lifepulse.org', role: 'donor', donorId: 'DNR-1001' };
+            state.selectedDashboardDonorId = 'DNR-1001';
+            navigateTo('dashboard');
+          } else if (role === 'hospital') {
+            state.currentUser = { id: 'USR-DEMO-H', name: 'Apollo Emergency Center', email: 'er@apollo.org', role: 'hospital' };
+            navigateTo('sos');
+          } else {
+            state.currentUser = { id: 'USR-DEMO-A', name: 'Dr. Meenakshi (Admin)', email: 'admin@lifepulse.org', role: 'admin' };
+            navigateTo('admin');
+          }
+          persistLocalStore();
+          renderHeaderUser();
+          showToast(`Signed in as Demo ${role.toUpperCase()}.`, 'success');
+        });
+      });
+
+      // Search Filters & View Toggle
+      ['filter-blood', 'filter-city', 'filter-status', 'filter-radius', 'filter-hub'].forEach(id => {
+        document.getElementById(id).addEventListener('input', renderSearch);
+        document.getElementById(id).addEventListener('change', renderSearch);
+      });
+      document.getElementById('btn-reset-filters').addEventListener('click', () => {
+        document.getElementById('filter-blood').value = 'ALL';
+        document.getElementById('filter-city').value = '';
+        document.getElementById('filter-status').value = 'ALL';
+        document.getElementById('filter-radius').value = 'ALL';
+        renderSearch();
+      });
+
+      document.getElementById('btn-view-grid').addEventListener('click', () => {
+        state.searchView = 'grid';
+        document.getElementById('search-grid-container').classList.remove('hidden');
+        document.getElementById('search-radar-container').classList.add('hidden');
+        document.getElementById('btn-view-grid').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm flex items-center gap-1.5';
+        document.getElementById('btn-view-radar').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1.5';
+      });
+      document.getElementById('btn-view-radar').addEventListener('click', () => {
+        state.searchView = 'radar';
+        document.getElementById('search-grid-container').classList.add('hidden');
+        document.getElementById('search-radar-container').classList.remove('hidden');
+        document.getElementById('btn-view-radar').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm flex items-center gap-1.5';
+        document.getElementById('btn-view-grid').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1.5';
+        drawRadar();
+      });
+
+      // Radar Canvas Click Inspector
+      document.getElementById('donor-radar-canvas').addEventListener('click', (e) => {
+        const canvas = e.target;
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        const x = (e.clientX - rect.left) * scaleX;
+        const y = (e.clientY - rect.top) * scaleY;
+        const hit = radarBlips.find(b => Math.hypot(b.x - x, b.y - y) <= 14);
+        if (hit) {
+          const d = hit.donor;
+          document.getElementById('radar-inspector-panel').innerHTML = `
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="px-2.5 py-1 rounded-lg bg-crimson-600 text-white font-extrabold text-xs">${d.bloodGroup}</span>
+                <span class="text-xs font-bold text-slate-700">${d.distanceKm.toFixed(1)} km away</span>
+              </div>
+              <h4 class="text-sm font-bold text-slate-900">${d.name}</h4>
+              <p class="text-xs text-slate-600">${d.city} · ${d.phone}</p>
+              <p class="text-xs font-semibold ${d.cooldown.inCooldown ? 'text-amber-700' : 'text-emerald-700'}">${d.cooldown.label}</p>
+            </div>
+          `;
+        }
+      });
+
+      // SOS Broadcast Submit + Automated 10km Matching Engine
+      document.getElementById('form-sos').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const reqBlood = document.getElementById('sos-blood').value;
+        const lat = Number(document.getElementById('sos-lat').value) || 13.0604;
+        const lng = Number(document.getElementById('sos-lng').value) || 80.2496;
+        const newSos = {
+          id: 'SOS-' + Math.floor(300 + Math.random() * 699),
+          patientName: document.getElementById('sos-patient').value.trim(),
+          bloodGroup: reqBlood,
+          units: Number(document.getElementById('sos-units').value) || 1,
+          urgency: document.getElementById('sos-urgency').value,
+          hospitalName: document.getElementById('sos-hospital').value.trim(),
+          city: document.getElementById('sos-city').value.trim(),
+          lat, lng,
+          status: 'Pending',
+          assignedDonorName: '',
+          createdAt: todayISO()
+        };
+
+        state.sosRequests.unshift(newSos);
+        await saveEntity('sos_requests', newSos.id, newSos);
+
+        // Automated Matching Engine within 10 km
+        const compat = COMPATIBILITY_MAP[reqBlood] || [reqBlood];
+        const matched = state.donors.map(d => ({
+          ...d,
+          dist: haversineKm(lat, lng, d.lat || 13.08, d.lng || 80.27),
+          cd: getCooldownStatus(d.lastDonationDate)
+        })).filter(d => d.available && !d.cd.inCooldown && compat.includes(d.bloodGroup) && d.dist <= 10)
+          .sort((a, b) => a.dist - b.dist);
+
+        const matchPanel = document.getElementById('sos-match-panel');
+        matchPanel.classList.remove('hidden');
+        document.getElementById('sos-match-count').textContent = `${matched.length} Matched (<= 10 km)`;
+        const matchList = document.getElementById('sos-match-list');
+        if (matched.length === 0) {
+          matchList.innerHTML = `<p class="text-xs text-slate-500">No eligible compatible donors found within 10 km. Try expanding search radius on Donor Search page.</p>`;
+        } else {
+          matchList.innerHTML = matched.map(m => `
+            <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between text-xs">
+              <div>
+                <p class="font-bold text-slate-900">${m.name} (${m.bloodGroup})</p>
+                <p class="text-slate-600">${m.dist.toFixed(1)} km · SMS &amp; Email alert dispatched to ${m.phone}</p>
+              </div>
+              <span class="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold">Dispatched</span>
+            </div>
+          `).join('');
+        }
+        showToast(`SOS Broadcasted! ${matched.length} compatible donor(s) alerted within 10 km.`, 'success');
+        renderAll();
+      });
+
+      // Donor Dashboard Actions
+      document.getElementById('dash-donor-selector').addEventListener('change', (e) => {
+        state.selectedDashboardDonorId = e.target.value;
+        renderDashboard();
+      });
+
+      document.getElementById('btn-toggle-availability').addEventListener('click', async () => {
+        const donor = getActiveDashboardDonor();
+        if (!donor) return;
+        if (getCooldownStatus(donor.lastDonationDate).inCooldown) {
+          showToast('Availability is locked during your 90-day medical recovery period.', 'error');
+          return;
+        }
+        donor.available = !donor.available;
+        await saveEntity('donors', donor.id, donor);
+        showToast(`Status updated: ${donor.available ? 'Available for SOS' : 'Temporarily Unavailable'}.`, 'info');
+      });
+
+      document.getElementById('btn-log-donation').addEventListener('click', async () => {
+        const donor = getActiveDashboardDonor();
+        if (!donor) return;
+        donor.lastDonationDate = todayISO();
+        donor.donationsCount = (donor.donationsCount || 0) + 1;
+        donor.points = (donor.points || 0) + 100;
+        const log = {
+          id: 'LOG-' + Date.now(),
+          donorId: donor.id,
+          donorName: donor.name,
+          bloodGroup: donor.bloodGroup,
+          hospital: 'LifePulse Partner Blood Bank',
+          date: todayISO(),
+          units: 1
+        };
+        state.donationLogs.unshift(log);
+        await saveEntity('donors', donor.id, donor);
+        await saveEntity('donation_logs', log.id, log);
+        showToast('Donation logged! +100 pts earned & 90-day recovery started.', 'success');
+      });
+
+      document.getElementById('btn-print-id').addEventListener('click', () => {
+        window.print();
+      });
+
+      // Certificate Modal
+      document.getElementById('btn-open-cert').addEventListener('click', () => {
+        const donor = getActiveDashboardDonor();
+        if (!donor) return;
+        drawCertificate(donor);
+        document.getElementById('modal-certificate').classList.remove('hidden');
+        document.getElementById('modal-certificate').classList.add('flex');
+      });
+      document.getElementById('btn-close-cert').addEventListener('click', () => {
+        document.getElementById('modal-certificate').classList.add('hidden');
+      });
+      document.getElementById('btn-download-cert').addEventListener('click', () => {
+        const canvas = document.getElementById('certificate-canvas');
+        const link = document.createElement('a');
+        link.download = 'LifePulse_Donation_Certificate.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      });
+      document.getElementById('btn-print-cert').addEventListener('click', () => window.print());
+
+      // Admin Blood Bag Form (+42 day auto-expiry)
+      const colDateInput = document.getElementById('bag-collection-date');
+      colDateInput.value = todayISO();
+      const updateExpiryPreview = () => {
+        document.getElementById('bag-expiry-preview').textContent = colDateInput.value ? addDaysISO(colDateInput.value, 42) : '—';
+      };
+      colDateInput.addEventListener('input', updateExpiryPreview);
+      updateExpiryPreview();
+
+      document.getElementById('form-add-bag').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('bag-id').value.trim();
+        const colDate = colDateInput.value;
+        const newBag = {
+          id,
+          bloodGroup: document.getElementById('bag-blood').value,
+          collectionDate: colDate,
+          expiryDate: addDaysISO(colDate, 42),
+          status: 'Available'
+        };
+        state.inventory.unshift(newBag);
+        await saveEntity('inventory', id, newBag);
+        document.getElementById('bag-id').value = '';
+        showToast(`Blood bag ${id} added (Expires ${newBag.expiryDate}).`, 'success');
+      });
+
+      document.getElementById('btn-filter-expiring').addEventListener('click', () => {
+        state.filterExpiringOnly = true;
+        renderAdmin();
+      });
+      document.getElementById('btn-show-all-bags').addEventListener('click', () => {
+        state.filterExpiringOnly = false;
+        renderAdmin();
+      });
+
+      // Respond to SOS Modal
+      document.getElementById('btn-close-respond').addEventListener('click', () => {
+        document.getElementById('modal-respond-sos').classList.add('hidden');
+      });
+      document.getElementById('btn-confirm-respond').addEventListener('click', async () => {
+        const req = state.sosRequests.find(s => s.id === state.activeRespondSosId);
+        const donorId = document.getElementById('respond-donor-select').value;
+        const donor = state.donors.find(d => d.id === donorId);
+        if (!req || !donor) {
+          showToast('Please select an eligible donor.', 'error');
+          return;
+        }
+        req.status = 'Donor Assigned';
+        req.assignedDonorName = donor.name;
+        await saveEntity('sos_requests', req.id, req);
+        document.getElementById('modal-respond-sos').classList.add('hidden');
+        showToast(`${donor.name} assigned to ${req.patientName}'s SOS request!`, 'success');
+      });
+
+      // Firebase Config Modal
+      const openFbModal = () => {
+        const saved = safeGetStorage(FB_CONFIG_KEY);
+        const config = saved || (window.LIFEPULSE_FIREBASE_CONFIG ? JSON.stringify(window.LIFEPULSE_FIREBASE_CONFIG, null, 2) : '');
+        if (config) document.getElementById('fb-config-input').value = config;
+        document.getElementById('modal-firebase').classList.remove('hidden');
+        document.getElementById('modal-firebase').classList.add('flex');
+      };
+      ['btn-firebase-config', 'btn-sidebar-firebase', 'btn-auth-open-fb'].forEach(id => {
+        document.getElementById(id).addEventListener('click', openFbModal);
+      });
+      document.getElementById('btn-close-fb').addEventListener('click', () => {
+        document.getElementById('modal-firebase').classList.add('hidden');
+      });
+      document.getElementById('btn-fb-disconnect').addEventListener('click', () => {
+        safeSetStorage(FB_CONFIG_KEY, '');
+        state.fbUnsubscribers.forEach(unsubscribe => unsubscribe());
+        state.fbUnsubscribers = [];
+        if (state.authUnsubscribe) state.authUnsubscribe();
+        if (state.fbAuth) state.fbAuth.signOut().catch(err => showToast('Firebase sign-out failed: ' + err.message, 'error'));
+        state.authUnsubscribe = null;
+        state.fbApp = null;
+        state.fbAuth = null;
+        state.fbDb = null;
+        state.useFirebase = false;
+        state.currentUser = null;
+        persistLocalStore();
+        document.getElementById('db-status-label').textContent = 'Demo Sync Active';
+        document.getElementById('auth-fb-badge').textContent = 'Local Demo Store';
+        document.getElementById('modal-firebase').classList.add('hidden');
+        showToast('Switched to built-in persistent Demo Mode.', 'info');
+      });
+      document.getElementById('btn-fb-connect').addEventListener('click', async () => {
+        const raw = document.getElementById('fb-config-input').value.trim();
+        if (!raw) return;
+        try {
+          const cfg = JSON.parse(raw);
+          await connectFirebase(cfg);
+          if (state.useFirebase) document.getElementById('modal-firebase').classList.add('hidden');
+        } catch {
+          showToast('Invalid JSON format for Firebase config.', 'error');
+        }
+      });
+    }
+
+    // Boot Application
+    window.addEventListener('DOMContentLoaded', () => {
+      initEvents();
+
+      const savedStore = safeGetStorage(STORE_KEY);
+      if (savedStore) {
+        try {
+          const parsed = JSON.parse(savedStore);
+          state.donors = parsed.donors || [];
+          state.sosRequests = parsed.sosRequests || [];
+          state.inventory = parsed.inventory || [];
+          state.donationLogs = parsed.donationLogs || [];
+          state.currentUser = parsed.currentUser || null;
+        } catch { /* fallback */ }
+      }
+
+      if (state.donors.length === 0) {
+        seedDemoData(false);
+      } else {
+        renderAll();
+      }
+
+      const savedFb = safeGetStorage(FB_CONFIG_KEY);
+      let firebaseConfig = window.LIFEPULSE_FIREBASE_CONFIG;
+      if (savedFb) {
+        try {
+          firebaseConfig = JSON.parse(savedFb);
+        } catch (error) {
+          showToast('Saved Firebase config is invalid: ' + error.message, 'error');
+        }
+      }
+      if (firebaseConfig) {
+        state.currentUser = null;
+        connectFirebase(firebaseConfig);
+      }
+
+      const hashRoute = window.location.hash.replace('#/', '');
+      navigateTo(hashRoute || 'home');
+    });
+  </script>
+</body>
+</html>
